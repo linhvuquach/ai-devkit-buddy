@@ -1,5 +1,4 @@
 import fs from "fs-extra";
-import matter from "gray-matter";
 import path from "path";
 import { MAX_SKILL_MD_BYTES } from "../../constants";
 import { readProjectConfig } from "../../lib/config";
@@ -7,6 +6,7 @@ import type { EnvironmentCode } from "../../types";
 import { getAllEnvironments, getSkillPath } from "../../util/env";
 import { errorMessage } from "../../util/errors";
 import { lstatOrNull } from "../../util/fs";
+import { parseFrontmatter } from "../skill/skill-frontmatter";
 
 export interface Finding {
   level: "error" | "warning";
@@ -35,8 +35,7 @@ async function readSkill(dir: string, folder: string): Promise<Skill> {
   const skillMd = path.join(dir, folder, "SKILL.md");
   const stat = await fs.stat(skillMd);
   if (!stat.isFile() || stat.size > MAX_SKILL_MD_BYTES) throw new Error("SKILL.md is not a file within the size limit");
-  // Options object disables gray-matter's cache, which would hide a repeated parse error.
-  const { data } = matter(await fs.readFile(skillMd, "utf8"), {});
+  const { data } = parseFrontmatter(await fs.readFile(skillMd, "utf8"));
   return {
     folder,
     name: typeof data.name === "string" ? data.name : folder,
@@ -106,7 +105,8 @@ export async function diagnose(projectDir: string): Promise<Diagnosis> {
     }
     report.findings.push(...inspect(skills, where));
     for (const { name } of config?.skills ?? []) {
-      if (!(await lstatOrNull(path.join(dir, name)))) {
+      const entry = await lstatOrNull(path.join(dir, name));
+      if (!entry?.isDirectory() && !entry?.isSymbolicLink()) {
         report.findings.push({ level: "error", code: "missing-skill", message: `${where}: ${name} is configured but not installed` });
       }
     }

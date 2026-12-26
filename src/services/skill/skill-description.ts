@@ -1,11 +1,11 @@
-import matter from "gray-matter";
+import { parseFrontmatter } from "./skill-frontmatter";
 
 const NO_DESCRIPTION = "No description available";
 
 export function extractSkillDescription(content: string): string {
   let body = content;
   try {
-    const parsed = matter(content);
+    const parsed = parseFrontmatter(content);
     const description = parsed.data.description;
     if (typeof description === "string" && description.trim()) return description.trim();
     body = parsed.content;

@@ -92,6 +92,10 @@ async function recordSkills(
   const conflicted = new Set(results.filter((r) => r.action === "conflict").map((r) => r.name));
   for (const { registry, name, manualOnly } of skills) {
     const installed = !conflicted.has(name);
+    // A folder holds one skill per name; a stale same-named entry would win on the next install.
+    if (installed && manualOnly) {
+      config = { ...config, skills: config.skills.filter((s) => s.name !== name || s.registry === registry) };
+    }
     config = upsertSkill(config, {
       registry,
       name,
@@ -102,6 +106,15 @@ async function recordSkills(
   await writeProjectConfig(projectDir, config);
 }
 
+/** `manualOnly` is recorded per skill, so it has to cover every configured environment. */
+async function assertCoversProject(projectDir: string, environments: readonly EnvironmentCode[]): Promise<void> {
+  const configured = (await readProjectConfig(projectDir))?.environments ?? [];
+  const missing = configured.filter((code) => !environments.includes(code));
+  if (missing.length) {
+    throw new ValidationError(`--manual-only applies to every configured environment. Add: -e ${missing.join(",")}`);
+  }
+}
+
 export async function addSkills(
   registryId: string,
   names: readonly string[],
@@ -109,6 +122,7 @@ export async function addSkills(
 ): Promise<SkillInstallResult[]> {
   names.forEach(validateSkillName);
   const environments = await resolveEnvironments(options);
+  if (options.manualOnly && !options.global) await assertCoversProject(options.projectDir, environments);
   const skills = await resolveSkills(registryId, names, options);
   const results = await placeSkills(skills, skillRoots(environments, options), options);
   if (!options.global) await recordSkills(options, environments, skills, results);

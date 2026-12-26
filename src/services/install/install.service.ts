@@ -49,10 +49,15 @@ export async function installFromConfig({
     await writeProjectConfig(projectDir, config);
   }
 
+  // A skill recorded as manual-only is always a copy, whatever mode the config being installed asks for.
+  const recorded = (await readProjectConfig(projectDir))?.skills.filter((skill) => skill.manualOnly) ?? [];
+
   const groups = new Map<string, { registry: string; mode?: SkillInstallMode; names: string[] }>();
   for (const skill of desired.skills) {
-    const key = `${skill.registry}\0${skill.mode ?? ""}`;
-    const group = groups.get(key) ?? { registry: skill.registry, mode: skill.mode, names: [] };
+    const manualOnly = recorded.some((r) => r.registry === skill.registry && r.name === skill.name);
+    const mode = manualOnly && skill.mode === "link" ? undefined : skill.mode;
+    const key = `${skill.registry}\0${mode ?? ""}`;
+    const group = groups.get(key) ?? { registry: skill.registry, mode, names: [] };
     group.names.push(skill.name);
     groups.set(key, group);
   }
