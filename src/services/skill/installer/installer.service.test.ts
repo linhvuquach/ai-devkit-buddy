@@ -2,7 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createSandbox, writeSkill, type Sandbox } from "../../../test-helpers";
-import { addSkills, listGlobalSkills, listInstalledSkills, listSkills, removeSkill } from "./installer.service";
+import { addSkills, listGlobalSkills, listInstalledSkills, removeSkill } from "./installer.service";
 
 let sandbox: Sandbox;
 let registry: string;
@@ -155,22 +155,10 @@ describe("listInstalledSkills", () => {
   });
 });
 
-describe("listSkills and removeSkill", () => {
-  it("lists per-environment state and removes from disk and config", async () => {
+describe("removeSkill", () => {
+  it("removes from disk and config, returning only the targets that existed", async () => {
     await addSkills("me/reg", ["alpha"], { projectDir: sandbox.project });
     await fs.remove(path.join(sandbox.project, ".agents/skills/alpha"));
-
-    expect(await listSkills(sandbox.project)).toEqual([
-      {
-        registry: "me/reg",
-        name: "alpha",
-        mode: "link",
-        targets: [
-          { environment: "claude", path: claudeTarget("alpha"), state: "symlink" },
-          { environment: "codex", path: path.join(sandbox.project, ".agents/skills/alpha"), state: "missing" },
-        ],
-      },
-    ]);
 
     expect(await removeSkill("alpha", { projectDir: sandbox.project })).toEqual([claudeTarget("alpha")]);
     expect(await fs.pathExists(path.join(registry, "skills", "alpha", "SKILL.md"))).toBe(true);

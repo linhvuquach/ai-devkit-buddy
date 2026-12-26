@@ -177,21 +177,6 @@ export async function listInstallableSkills(projectDir: string, registryId: stri
   return discoverRegistrySkills(await prepareRegistryById(projectDir, registryId));
 }
 
-export type InstalledState = "symlink" | "directory" | "missing";
-
-export interface ProjectSkillStatus {
-  registry: string;
-  name: string;
-  mode: SkillInstallMode;
-  targets: { environment: EnvironmentCode; path: string; state: InstalledState }[];
-}
-
-async function installedState(target: string): Promise<InstalledState> {
-  const stat = await lstatOrNull(target);
-  if (!stat) return "missing";
-  return stat.isSymbolicLink() ? "symlink" : "directory";
-}
-
 export interface InstalledSkill {
   name: string;
   registry: string;
@@ -241,24 +226,6 @@ export async function listInstalledSkills(projectDir: string): Promise<Installed
   }
   rows.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return rows;
-}
-
-export async function listSkills(projectDir: string): Promise<ProjectSkillStatus[]> {
-  const config = await readProjectConfig(projectDir);
-  if (!config) throw new ConfigNotFoundError(`No project config found. Run: ${CLI_NAME} init`);
-  return Promise.all(
-    config.skills.map(async (skill) => ({
-      registry: skill.registry,
-      name: skill.name,
-      mode: skill.mode ?? "link",
-      targets: await Promise.all(
-        config.environments.map(async (environment) => {
-          const target = path.join(getSkillPath(environment, projectDir), skill.name);
-          return { environment, path: target, state: await installedState(target) };
-        })
-      ),
-    }))
-  );
 }
 
 export interface GlobalSkill {
