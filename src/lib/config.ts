@@ -96,6 +96,8 @@ export function upsertSkill(config: ProjectConfig, ref: SkillRef): ProjectConfig
     ...(ref.mode ? { mode: ref.mode } : {}),
     ...(ref.manualOnly ? { manualOnly: true } : {}),
   };
+  // A manual-only skill is always a copy, so an earlier link choice no longer applies.
+  if (skills[index].manualOnly && skills[index].mode === "link") delete skills[index].mode;
   return { ...config, skills };
 }
 

@@ -98,6 +98,14 @@ describe("skill add --manual-only", () => {
     expect((await add())[0].action).toBe("skipped");
   });
 
+  it("writes a config it can read back after replacing a --mode link install", async () => {
+    await addSkills("o/r", ["alpha"], { projectDir: sandbox.project, mode: "link" });
+    await add({ overwrite: true });
+    expect((await readProjectConfig(sandbox.project))!.skills).toEqual([
+      { registry: "o/r", name: "alpha", manualOnly: true },
+    ]);
+  });
+
   it("is reproduced by install from config", async () => {
     await add();
     await fs.remove(path.join(sandbox.project, ".claude"));
