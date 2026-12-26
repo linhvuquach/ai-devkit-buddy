@@ -5,6 +5,7 @@ import { skillCacheDir } from "../../../constants";
 import type { RegistrySource } from "../../../types";
 import { ValidationError } from "../../../util/errors";
 import { headOf, pullShallow, sparseClone } from "../../../util/git";
+import { SKILLS_DIR } from "./registry-discovery";
 
 const GIT_FORCE_PREFIX = "git+";
 
@@ -56,8 +57,8 @@ export async function prepareRegistry(registryId: string, source: RegistrySource
     case "bundled": {
       // Installed symlinks must not point into an npx temp dir or a reinstallable node_modules.
       const dir = registryCacheDir(registryId);
-      await fs.remove(path.join(dir, "skills"));
-      await fs.copy(path.join(source.path, "skills"), path.join(dir, "skills"));
+      await fs.remove(path.join(dir, SKILLS_DIR));
+      await fs.copy(path.join(source.path, SKILLS_DIR), path.join(dir, SKILLS_DIR));
       return dir;
     }
     case "git": {
@@ -67,7 +68,7 @@ export async function prepareRegistry(registryId: string, source: RegistrySource
       } else {
         await fs.remove(dir);
         await fs.ensureDir(path.dirname(dir));
-        await sparseClone(source.url, dir, "skills");
+        await sparseClone(source.url, dir, SKILLS_DIR);
       }
       return dir;
     }

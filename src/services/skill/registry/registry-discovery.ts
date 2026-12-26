@@ -7,6 +7,9 @@ import { isInside } from "../../../util/fs";
 import { extractSkillDescription } from "../skill-description";
 import { isValidSkillName } from "../skill-validation";
 
+/** The directory inside a registry root that holds one folder per skill. */
+export const SKILLS_DIR = "skills";
+
 export interface ContainedSkill {
   /** `<root>/skills/<name>`, unresolved, so installs link through the registry layout. */
   dir: string;
@@ -20,8 +23,8 @@ export interface ContainedSkill {
 export async function resolveContainedSkill(root: string, name: string): Promise<ContainedSkill | null> {
   if (!isValidSkillName(name)) return null;
   try {
-    const skillsRoot = await fs.promises.realpath(path.join(root, "skills"));
-    const dir = path.join(root, "skills", name);
+    const skillsRoot = await fs.promises.realpath(path.join(root, SKILLS_DIR));
+    const dir = path.join(root, SKILLS_DIR, name);
     const real = await fs.promises.realpath(dir);
     if (!isInside(skillsRoot, real) || !(await fs.promises.stat(real)).isDirectory()) return null;
     const skillMd = path.join(real, "SKILL.md");
@@ -41,7 +44,7 @@ export async function discoverRegistrySkills(
 ): Promise<DiscoveredSkill[]> {
   let directory: fs.Dir;
   try {
-    directory = await fs.promises.opendir(path.join(root, "skills"));
+    directory = await fs.promises.opendir(path.join(root, SKILLS_DIR));
   } catch {
     return [];
   }
@@ -49,7 +52,7 @@ export async function discoverRegistrySkills(
   let entries = 0;
   for await (const entry of directory) {
     if (++entries > maxEntries) {
-      throw new ValidationError(`Registry at ${root} has more than ${maxEntries} entries in skills/.`);
+      throw new ValidationError(`Registry at ${root} has more than ${maxEntries} entries in ${SKILLS_DIR}/.`);
     }
     if ((entry.isDirectory() || entry.isSymbolicLink()) && isValidSkillName(entry.name)) {
       names.push(entry.name);

@@ -19,7 +19,7 @@ import type {
 import { getAllEnvironments, getGlobalSkillPath, getSkillPath } from "../../../util/env";
 import { CliError, ConfigNotFoundError, NotFoundError, ValidationError } from "../../../util/errors";
 import { isInside, lstatOrNull } from "../../../util/fs";
-import { discoverRegistrySkills, resolveContainedSkill } from "../registry/registry-discovery";
+import { SKILLS_DIR, discoverRegistrySkills, resolveContainedSkill } from "../registry/registry-discovery";
 import { prepareRegistry } from "../registry/registry-source";
 import { fetchMergedRegistry } from "../registry/registry.service";
 import { markManualOnly } from "../skill-frontmatter";
@@ -186,7 +186,7 @@ export interface InstalledSkill {
 async function registryFromDisk(folder: string): Promise<string> {
   try {
     const parts = (await fs.realpath(folder)).split(path.sep);
-    const skillDir = parts.lastIndexOf("skills");
+    const skillDir = parts.lastIndexOf(SKILLS_DIR);
     if (skillDir < 2) return "unknown";
     const id = `${parts[skillDir - 2]}/${parts[skillDir - 1]}`;
     validateRegistryId(id);

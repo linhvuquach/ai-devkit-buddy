@@ -36,6 +36,19 @@ describe("discoverRegistrySkills", () => {
     expect(await resolveContainedSkill(root, "escape")).toBe(null);
   });
 
+  it("rejects a SKILL.md that links out of its skill dir or is not a regular file", async () => {
+    await writeSkill(root, "ok");
+    const secret = path.join(sandbox.root, "secret.txt");
+    await fs.writeFile(secret, "private");
+    await fs.ensureDir(path.join(root, "skills", "leak"));
+    await fs.symlink(secret, path.join(root, "skills", "leak", "SKILL.md"));
+    await fs.ensureDir(path.join(root, "skills", "folder", "SKILL.md"));
+
+    expect((await discoverRegistrySkills(root)).map((skill) => skill.name)).toEqual(["ok"]);
+    expect(await resolveContainedSkill(root, "leak")).toBe(null);
+    expect(await resolveContainedSkill(root, "folder")).toBe(null);
+  });
+
   it("rejects a SKILL.md larger than 1 MB", async () => {
     await writeSkill(root, "small");
     const big = path.join(root, "skills", "big");
