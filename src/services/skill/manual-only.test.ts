@@ -66,6 +66,15 @@ describe("skill add --manual-only", () => {
     await expect(add({ mode: "link" })).rejects.toThrow("--manual-only");
   });
 
+  it("refuses link mode for a recorded manual-only skill before writing any other skill", async () => {
+    await writeSkill(registry, "beta");
+    await add();
+    await expect(
+      addSkills("o/r", ["beta", "alpha"], { projectDir: sandbox.project, mode: "link" })
+    ).rejects.toThrow("--manual-only");
+    expect(await fs.readdir(path.dirname(target))).toEqual(["alpha"]);
+  });
+
   it("reports a conflict for an existing symlink and does not write through it", async () => {
     await addSkills("o/r", ["alpha"], { projectDir: sandbox.project });
     const before = await read(source);

@@ -9,21 +9,15 @@ import {
   upsertSkill,
   writeProjectConfig,
 } from "../../../lib/config";
-import type {
-  DiscoveredSkill,
-  EnvironmentCode,
-  SkillInstallAction,
-  SkillInstallMode,
-  SkillInstallResult,
-} from "../../../types";
+import type { DiscoveredSkill, EnvironmentCode, SkillInstallResult } from "../../../types";
 import { getAllEnvironments, getGlobalSkillPath, getSkillPath } from "../../../util/env";
 import { CliError, ConfigNotFoundError, NotFoundError, ValidationError } from "../../../util/errors";
 import { isInside, lstatOrNull } from "../../../util/fs";
 import { SKILLS_DIR, discoverRegistrySkills, resolveContainedSkill } from "../registry/registry-discovery";
 import { prepareRegistry } from "../registry/registry-source";
 import { fetchMergedRegistry } from "../registry/registry.service";
-import { markManualOnly } from "../skill-frontmatter";
 import { isValidSkillName, validateRegistryId, validateSkillName } from "../skill-validation";
+import { placeSkills, type PlaceOptions, type ResolvedSkill } from "./skill-placement";
 
 export interface InstallScope {
   projectDir: string;
@@ -31,23 +25,8 @@ export interface InstallScope {
   environments?: EnvironmentCode[];
 }
 
-export interface AddSkillsOptions extends InstallScope {
-  mode?: SkillInstallMode;
-  overwrite?: boolean;
+export interface AddSkillsOptions extends InstallScope, PlaceOptions {
   manualOnly?: boolean;
-}
-
-/** Writes only to a real file in a real directory, so a symlink cannot redirect the edit. */
-async function patchManualOnly(target: string): Promise<boolean> {
-  const skillMd = path.join(target, "SKILL.md");
-  if (!(await lstatOrNull(target))?.isDirectory() || !(await lstatOrNull(skillMd))?.isFile()) {
-    throw new ValidationError(`Cannot mark ${target} manual-only: SKILL.md is not a regular file in a real directory.`);
-  }
-  const content = await fs.readFile(skillMd, "utf8");
-  const patched = markManualOnly(content);
-  if (patched === content) return false;
-  await fs.writeFile(skillMd, patched);
-  return true;
 }
 
 async function prepareRegistryById(projectDir: string, registryId: string): Promise<string> {
@@ -82,45 +61,11 @@ function skillRoots(codes: readonly EnvironmentCode[], { projectDir, global }: I
   return [...new Set(codes.map((code) => (global ? getGlobalSkillPath(code) : getSkillPath(code, projectDir))))];
 }
 
-async function installOne(
-  source: string,
-  target: string,
-  mode: SkillInstallMode,
-  overwrite: boolean
-): Promise<SkillInstallAction> {
-  const existing = await lstatOrNull(target);
-  if (existing) {
-    if (mode !== "copy" || !existing.isSymbolicLink()) return "skipped";
-    if (!overwrite) return "conflict";
-    await fs.remove(target);
-  }
-  await fs.ensureDir(path.dirname(target));
-  if (mode === "link") {
-    try {
-      await fs.symlink(source, target, "dir");
-      return "symlinked";
-    } catch {
-      // Symlinks can be unavailable (e.g. Windows without developer mode); a copy still works.
-    }
-  }
-  const realSource = await fs.realpath(source);
-  await fs.copy(source, target, {
-    dereference: true,
-    filter: async (entry) => {
-      const real = await fs.realpath(entry).catch(() => null);
-      return real !== null && (real === realSource || isInside(realSource, real));
-    },
-  });
-  return "copied";
-}
-
-export async function addSkills(
+async function resolveSkills(
   registryId: string,
   names: readonly string[],
   options: AddSkillsOptions
-): Promise<SkillInstallResult[]> {
-  names.forEach(validateSkillName);
-  const environments = await resolveEnvironments(options);
+): Promise<ResolvedSkill[]> {
   const root = await prepareRegistryById(options.projectDir, registryId);
   const sources = new Map<string, string>();
   for (const name of names) {
@@ -130,46 +75,43 @@ export async function addSkills(
   }
 
   const recorded = options.global ? null : await readProjectConfig(options.projectDir);
-  const manualOnly = new Set(
-    names.filter(
-      (name) =>
-        options.manualOnly ||
-        recorded?.skills.some((s) => s.registry === registryId && s.name === name && s.manualOnly)
-    )
-  );
-  if (manualOnly.size && options.mode === "link") {
-    throw new ValidationError("--manual-only edits the installed SKILL.md, so it needs a copy. Drop --mode link.");
-  }
+  const isManualOnly = (name: string) =>
+    options.manualOnly ||
+    (recorded?.skills.some((s) => s.registry === registryId && s.name === name && s.manualOnly) ?? false);
+  return [...sources].map(([name, source]) => ({ registry: registryId, name, source, manualOnly: isManualOnly(name) }));
+}
 
-  const results: SkillInstallResult[] = [];
-  for (const dir of skillRoots(environments, options)) {
-    for (const [name, source] of sources) {
-      const target = path.join(dir, name);
-      const patch = manualOnly.has(name);
-      const mode = patch ? "copy" : (options.mode ?? "link");
-      let action = await installOne(source, target, mode, options.overwrite ?? false);
-      if (patch && action !== "conflict" && (await patchManualOnly(target)) && action === "skipped") action = "marked";
-      results.push({ registry: registryId, name, target, action });
-    }
+/** A conflicting skill is still recorded, but without the mode or manual-only flag it did not get. */
+async function recordSkills(
+  { projectDir, mode }: AddSkillsOptions,
+  environments: readonly EnvironmentCode[],
+  skills: readonly ResolvedSkill[],
+  results: readonly SkillInstallResult[]
+): Promise<void> {
+  let config = addEnvironments((await readProjectConfig(projectDir)) ?? emptyProjectConfig(), environments);
+  const conflicted = new Set(results.filter((r) => r.action === "conflict").map((r) => r.name));
+  for (const { registry, name, manualOnly } of skills) {
+    const installed = !conflicted.has(name);
+    config = upsertSkill(config, {
+      registry,
+      name,
+      ...(installed && mode ? { mode } : {}),
+      ...(installed && manualOnly ? { manualOnly } : {}),
+    });
   }
+  await writeProjectConfig(projectDir, config);
+}
 
-  if (!options.global) {
-    let config = addEnvironments(
-      (await readProjectConfig(options.projectDir)) ?? emptyProjectConfig(),
-      environments
-    );
-    const conflicted = new Set(results.filter((r) => r.action === "conflict").map((r) => r.name));
-    for (const name of names) {
-      const installed = !conflicted.has(name);
-      config = upsertSkill(config, {
-        registry: registryId,
-        name,
-        ...(installed && options.mode ? { mode: options.mode } : {}),
-        ...(installed && manualOnly.has(name) ? { manualOnly: true } : {}),
-      });
-    }
-    await writeProjectConfig(options.projectDir, config);
-  }
+export async function addSkills(
+  registryId: string,
+  names: readonly string[],
+  options: AddSkillsOptions
+): Promise<SkillInstallResult[]> {
+  names.forEach(validateSkillName);
+  const environments = await resolveEnvironments(options);
+  const skills = await resolveSkills(registryId, names, options);
+  const results = await placeSkills(skills, skillRoots(environments, options), options);
+  if (!options.global) await recordSkills(options, environments, skills, results);
   return results;
 }
 
