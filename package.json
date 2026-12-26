@@ -12,7 +12,8 @@
     "dev": "ts-node src/index.ts",
     "test": "vitest",
     "typecheck": "tsc --noEmit",
-    "validate-skills": "ts-node src/scripts/validate-skills.ts"
+    "validate-skills": "ts-node src/scripts/validate-skills.ts",
+    "gate": "tsc --noEmit && vitest run && tsc"
   },
   "engines": {
     "node": ">=20"

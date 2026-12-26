@@ -4,8 +4,5 @@ dist/
 .DS_Store
 .env
 *.tsbuildinfo
-.ai-devkit.json
 .cursor/
-.claude/
-docs/ai/
-AGENTS.md
+.claude/settings.local.json
