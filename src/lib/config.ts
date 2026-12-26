@@ -39,7 +39,18 @@ export function parseProjectConfig(raw: unknown, where: string = CONFIG_FILE): P
     if (skill.mode !== undefined && skill.mode !== "link" && skill.mode !== "copy") {
       throw new ValidationError(`${where}: skill mode must be "link" or "copy".`);
     }
-    return { registry: skill.registry, name: skill.name, ...(skill.mode ? { mode: skill.mode } : {}) };
+    if (skill.manualOnly !== undefined && typeof skill.manualOnly !== "boolean") {
+      throw new ValidationError(`${where}: skill "manualOnly" must be true or false.`);
+    }
+    if (skill.manualOnly && skill.mode === "link") {
+      throw new ValidationError(`${where}: a manualOnly skill cannot use link mode.`);
+    }
+    return {
+      registry: skill.registry,
+      name: skill.name,
+      ...(skill.mode ? { mode: skill.mode } : {}),
+      ...(skill.manualOnly ? { manualOnly: true } : {}),
+    };
   });
 
   const config: ProjectConfig = { environments, skills };
@@ -80,7 +91,11 @@ export function upsertSkill(config: ProjectConfig, ref: SkillRef): ProjectConfig
   const index = config.skills.findIndex((s) => s.registry === ref.registry && s.name === ref.name);
   if (index === -1) return { ...config, skills: [...config.skills, ref] };
   const skills = [...config.skills];
-  skills[index] = ref.mode ? { ...skills[index], mode: ref.mode } : skills[index];
+  skills[index] = {
+    ...skills[index],
+    ...(ref.mode ? { mode: ref.mode } : {}),
+    ...(ref.manualOnly ? { manualOnly: true } : {}),
+  };
   return { ...config, skills };
 }
 

@@ -16,6 +16,8 @@ export interface SkillRef {
   registry: string;
   name: string;
   mode?: SkillInstallMode;
+  /** Installed as a copy with `disable-model-invocation: true`. */
+  manualOnly?: boolean;
 }
 
 /** Registry id -> raw source string, as written in a config file. */
@@ -58,7 +60,7 @@ export interface SkillIndexData {
   skills: SkillEntry[];
 }
 
-export type SkillInstallAction = "symlinked" | "copied" | "skipped" | "conflict";
+export type SkillInstallAction = "symlinked" | "copied" | "marked" | "skipped" | "conflict";
 
 export interface SkillInstallResult {
   registry: string;

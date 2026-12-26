@@ -13,6 +13,7 @@ import { truncate } from "../../util/text";
 const ACTION_STYLE: Record<SkillInstallAction, (text: string) => string> = {
   symlinked: pc.green,
   copied: pc.green,
+  marked: pc.green,
   skipped: pc.dim,
   conflict: pc.red,
 };

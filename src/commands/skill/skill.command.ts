@@ -69,13 +69,14 @@ export function registerSkillCommands(program: Command, projectDir: string): voi
     .option("-g, --global", "install into the home directory instead of the project")
     .addOption(envOption())
     .addOption(new Option("--mode <mode>", "install mode").choices(["link", "copy"]))
-    .option("--overwrite", "replace an existing symlink when installing with --mode copy")
+    .option("--overwrite", "replace an existing symlink when installing a copy")
+    .option("--manual-only", "install a copy that only runs when you call it")
     .action(
       withErrorHandler(
         async (
           registryArg: string | undefined,
           nameArgs: string[],
-          flags: ScopeFlags & { builtIn?: boolean; mode?: SkillInstallMode; overwrite?: boolean }
+          flags: ScopeFlags & { builtIn?: boolean; mode?: SkillInstallMode; overwrite?: boolean; manualOnly?: boolean }
         ) => {
           const registry = flags.builtIn ? BUILTIN_SKILL_REGISTRY : registryArg;
           if (!registry) {
@@ -96,6 +97,7 @@ export function registerSkillCommands(program: Command, projectDir: string): voi
             environments: envCodes(flags),
             mode: flags.mode,
             overwrite: flags.overwrite,
+            manualOnly: flags.manualOnly,
           });
           renderInstallResults(results);
           if (results.some((result) => result.action === "conflict")) process.exitCode = 1;

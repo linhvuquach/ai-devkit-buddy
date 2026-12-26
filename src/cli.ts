@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { CLI_NAME, CONFIG_FILE, PACKAGE_VERSION } from "./constants";
+import { doctor } from "./commands/doctor";
 import { init } from "./commands/init";
 import { install } from "./commands/install";
 import { registerSkillCommands } from "./commands/skill/skill.command";
@@ -31,6 +32,11 @@ export function createProgram(projectDir: string = process.cwd()): Command {
     .option("-c, --config <path>", "config file to install from", CONFIG_FILE)
     .option("--overwrite", "replace existing symlinks for copy-mode skills")
     .action(withErrorHandler((flags: { config: string; overwrite?: boolean }) => install(flags, projectDir)));
+
+  program
+    .command("doctor")
+    .description("Check installed project skills for conflicts and broken installs")
+    .action(withErrorHandler(() => doctor(projectDir)));
 
   registerSkillCommands(program, projectDir);
   return program;

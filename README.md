@@ -66,6 +66,18 @@ npx ai-devkit-buddy skill update                    # pull cached registries
 
 `skill add`, `list` and `remove` take `-g, --global` with `-e, --env <env...>` to work in your home directory instead of the project. `skill add` also takes `--mode link|copy`. `skill find` takes `--refresh`, `--limit <n>` and `--all`. The package ships a pre-built index of every official registry, so the first search works offline. `--refresh` clones the registries and rebuilds the index from their current content.
 
+### Manual-only skills and conflict checks
+
+```bash
+# Install a copy that only runs when you call it (recorded as manualOnly in the config)
+ai-devkit-buddy skill add <registry> <name> --manual-only
+
+# Report two routers, duplicate names, missing skills and unreadable SKILL.md files
+ai-devkit-buddy doctor
+```
+
+`doctor` checks project skill folders only, not plugins or global skills, and recognises routers by name.
+
 ### Registries
 
 ```bash
