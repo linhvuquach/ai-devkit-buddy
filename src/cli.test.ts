@@ -56,7 +56,7 @@ describe("cli end to end", () => {
     const listed = output.map(stripAnsi);
     expect(listed).toHaveLength(builtins.length + 4);
     expect(listed[0]).toBe("\nInstalled Skills:\n");
-    expect(listed[3]).toContain("gamify-prototype");
+    expect(listed[3]).toContain("goal-review-coach");
     expect(listed[3]).toContain("linhvuquach/ai-devkit-buddy");
     expect(listed[3]).toContain("claude, cursor");
     expect(listed.at(-1)).toBe(`\nTotal: ${builtins.length} skills\n`);
@@ -82,7 +82,7 @@ describe("cli end to end", () => {
   it("errors with the exact command to re-run instead of prompting", async () => {
     await run(sandbox.project, "init", "--yes");
     expect(process.exitCode).toBe(1);
-    expect(output).toEqual(["--yes needs --environment. Run: ai-devkit-buddy init -e claude,cursor,codex --yes"]);
+    expect(output.map(stripAnsi)).toEqual(["--yes needs --environment. Run: ai-devkit-buddy init -e claude,cursor,codex --yes"]);
     expect(await fs.pathExists(path.join(sandbox.project, ".ai-devkit-buddy.json"))).toBe(false);
   });
 
@@ -158,7 +158,7 @@ describe("cli end to end", () => {
 
     expect(process.exitCode).toBe(undefined);
     const builtins = (await fs.readdir(path.join(TEMPLATES_ROOT, "skills"))).sort();
-    expect(output.filter((line) => !line.startsWith(" ")).slice(0, -1)).toEqual(builtins);
+    expect(output.map(stripAnsi).filter((line) => !line.startsWith(" ")).slice(0, -1)).toEqual(builtins);
   });
 
   it("finds third-party skills on a fresh home from the bundled index without cloning", async () => {

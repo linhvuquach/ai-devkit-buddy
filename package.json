@@ -12,7 +12,8 @@
     "dev": "ts-node src/index.ts",
     "test": "vitest",
     "typecheck": "tsc --noEmit",
-    "validate-skills": "ts-node src/scripts/validate-skills.ts"
+    "validate-skills": "ts-node src/scripts/validate-skills.ts",
+    "eval-skills": "ts-node src/scripts/eval-skills.ts"
   },
   "engines": {
     "node": ">=20"
@@ -34,6 +35,7 @@
     "dist",
     "bin",
     "src/templates",
+    "registries",
     "skills/registry.json",
     "skills/index.json"
   ],

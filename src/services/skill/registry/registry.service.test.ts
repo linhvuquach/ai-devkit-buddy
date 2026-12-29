@@ -1,7 +1,7 @@
 import fs from "fs-extra";
 import path from "path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TEMPLATES_ROOT } from "../../../constants";
+import { LEARNING_ROOT, TEMPLATES_ROOT } from "../../../constants";
 import { createSandbox, type Sandbox } from "../../../test-helpers";
 import { addRegistrySource, fetchMergedRegistry, removeRegistrySource } from "./registry.service";
 
@@ -27,6 +27,7 @@ describe("fetchMergedRegistry", () => {
 
     expect(await fetchMergedRegistry(sandbox.project)).toEqual({
       "linhvuquach/ai-devkit-buddy": { kind: "git", url: "https://p/override.git" },
+      "linhvuquach/ai-devkit-buddy-learning": { kind: "bundled", path: LEARNING_ROOT },
       "a/official": { kind: "git", url: "https://o/a.git" },
       "b/shared": { kind: "git", url: "https://g/b.git" },
       "c/shared": { kind: "git", url: "https://p/c.git" },
@@ -42,6 +43,7 @@ describe("fetchMergedRegistry", () => {
 
     expect(await fetchMergedRegistry(sandbox.project)).toEqual({
       "linhvuquach/ai-devkit-buddy": { kind: "bundled", path: TEMPLATES_ROOT },
+      "linhvuquach/ai-devkit-buddy-learning": { kind: "bundled", path: LEARNING_ROOT },
     });
   });
 });

@@ -1,6 +1,13 @@
 import fs from "fs-extra";
 import path from "path";
-import { BUILTIN_SKILL_REGISTRY, TEMPLATES_ROOT, globalConfigPath, officialRegistryFile } from "../../../constants";
+import {
+  BUILTIN_SKILL_REGISTRY,
+  LEARNING_ROOT,
+  LEARNING_SKILL_REGISTRY,
+  TEMPLATES_ROOT,
+  globalConfigPath,
+  officialRegistryFile,
+} from "../../../constants";
 import {
   emptyProjectConfig,
   parseRegistryMap,
@@ -48,6 +55,7 @@ export async function fetchMergedRegistry(projectDir: string): Promise<MergedReg
   ]);
   return {
     [BUILTIN_SKILL_REGISTRY]: { kind: "bundled", path: TEMPLATES_ROOT },
+    [LEARNING_SKILL_REGISTRY]: { kind: "bundled", path: LEARNING_ROOT },
     ...parseScope(official, path.dirname(officialRegistryFile())),
     ...parseScope(global?.registries ?? {}, path.dirname(globalConfigPath())),
     ...parseScope(project?.registries ?? {}, projectDir),

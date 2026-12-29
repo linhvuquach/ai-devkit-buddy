@@ -33,7 +33,7 @@ Loaded on demand from the always-on stack rule. Every row is conditional: apply 
 | Behavior-preserving restructure | pstack `refactoring` playbook; `dev-refactor` only if the user names it | The other one |
 | Bug or debug request | pstack `bug-fix` playbook; `dev-debug` only if named; mattpocock `diagnosing-bugs` for a hard bug in the quick lane | The others |
 | Review in a lifecycle phase | `dev-review` | A second review pass on the same diff |
-| Review outside a lifecycle phase | pstack `no-comments`, then `interrogate` if the design is contested; mattpocock `code-review` after commit | `dev-review` |
+| Review outside a lifecycle phase | pstack `no-comments`, then `interrogate` if the design is contested; mattpocock `code-review` after commit, or addyosmani `code-review-and-quality` when named | `dev-review` |
 | Brainstorm or prototype | `brainstorm` if asked; pstack `prototype` playbook when running something settles a fork | Asking the user to choose |
 | Simplify | `dev-simplify` while the edit is local; addyosmani `code-simplification` only if `dev-simplify` is absent; switch to the `refactoring` playbook when it becomes structural | Both simplify skills |
 | Document code | `document-code`; pstack `how`, `why`, `teach` to explain | The other pair |
@@ -42,6 +42,8 @@ Loaded on demand from the always-on stack rule. Every row is conditional: apply 
 | Security review | `security-review`; addyosmani `security-and-hardening` for auth, input or dependency changes | A third security pass |
 
 ## Upstream and downstream
+
+A manual-only skill cannot be started by you. When a row calls for one, ask the user to run it, and continue if they decline.
 
 - Before the lifecycle or a playbook, for an ambiguous or large goal: mattpocock `grill-with-docs` or `grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `wayfinder`. Feed each sliced ticket to one lane.
 - Once per repo: addyosmani `constraint-driven-development` for `CONSTRAINTS.md`.

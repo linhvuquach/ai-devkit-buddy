@@ -1,6 +1,13 @@
 import fs from "fs-extra";
 import path from "path";
-import { CLI_NAME } from "../../../constants";
+import {
+  BUILTIN_SKILL_REGISTRY,
+  CLI_NAME,
+  LEARNING_SKILL_REGISTRY,
+  LOCK_FILE,
+  MOVED_TO_LEARNING,
+  skillCacheDir,
+} from "../../../constants";
 import {
   addEnvironments,
   emptyProjectConfig,
@@ -12,15 +19,20 @@ import {
 import type {
   DiscoveredSkill,
   EnvironmentCode,
+  RegistrySource,
   SkillInstallAction,
   SkillInstallMode,
   SkillInstallResult,
+  SkillRef,
 } from "../../../types";
 import { getAllEnvironments, getGlobalSkillPath, getSkillPath } from "../../../util/env";
 import { CliError, ConfigNotFoundError, NotFoundError, ValidationError } from "../../../util/errors";
 import { isInside, lstatOrNull } from "../../../util/fs";
+import { ui } from "../../../util/terminal-ui";
+import { hashSkillDir } from "../../lock/integrity";
+import type { LockEntry } from "../../lock/lockfile";
 import { discoverRegistrySkills, resolveContainedSkill } from "../registry/registry-discovery";
-import { prepareRegistry } from "../registry/registry-source";
+import { preparePinnedRegistry, prepareRegistry, registryCacheDir } from "../registry/registry-source";
 import { fetchMergedRegistry } from "../registry/registry.service";
 import { isValidSkillName, validateRegistryId, validateSkillName } from "../skill-validation";
 import { patchManualOnly } from "./manual-only";
@@ -36,9 +48,11 @@ export interface AddSkillsOptions extends InstallScope {
   overwrite?: boolean;
   /** Install as a copy with `disable-model-invocation: true`; incompatible with mode "link". */
   manualOnly?: boolean;
+  /** Lock entries by skill name; those skills install exactly what was locked, or fail. */
+  pins?: ReadonlyMap<string, LockEntry>;
 }
 
-async function prepareRegistryById(projectDir: string, registryId: string): Promise<string> {
+async function registrySource(projectDir: string, registryId: string): Promise<RegistrySource> {
   validateRegistryId(registryId);
   const registries = await fetchMergedRegistry(projectDir);
   const source = registries[registryId];
@@ -47,7 +61,11 @@ async function prepareRegistryById(projectDir: string, registryId: string): Prom
       `Unknown registry "${registryId}". Register it with: ${CLI_NAME} skill add-registry ${registryId} <source>`
     );
   }
-  return prepareRegistry(registryId, source);
+  return source;
+}
+
+async function prepareRegistryById(projectDir: string, registryId: string): Promise<string> {
+  return prepareRegistry(registryId, await registrySource(projectDir, registryId));
 }
 
 async function resolveEnvironments({ projectDir, global, environments }: InstallScope): Promise<EnvironmentCode[]> {
@@ -70,15 +88,71 @@ function skillRoots(codes: readonly EnvironmentCode[], { projectDir, global }: I
   return [...new Set(codes.map((code) => (global ? getGlobalSkillPath(code) : getSkillPath(code, projectDir))))];
 }
 
+/** True for a symlink target inside the skill cache, i.e. a link this tool made. */
+async function isCacheLink(linkTarget: string): Promise<boolean> {
+  const cache = path.resolve(skillCacheDir());
+  const real = await fs.realpath(cache).catch(() => cache);
+  return isInside(cache, linkTarget) || isInside(real, linkTarget);
+}
+
+async function pointsAt(linkTarget: string, source: string): Promise<boolean> {
+  if (linkTarget === path.resolve(source)) return true;
+  const [a, b] = await Promise.all([linkTarget, source].map((p) => fs.realpath(p).catch(() => null)));
+  return a !== null && a === b;
+}
+
+/** A link this tool made that is now dead, or still points at a moved skill's built-in path. */
+async function isStaleCacheLink(source: string, target: string): Promise<boolean> {
+  if (!(await fs.lstat(target)).isSymbolicLink()) return false;
+  const linkTarget = path.resolve(path.dirname(target), await fs.readlink(target));
+  if (!(await isCacheLink(linkTarget)) || linkTarget === path.resolve(source)) return false;
+  if (!(await fs.pathExists(linkTarget))) return true;
+  const name = path.basename(target);
+  const oldPath = path.join(registryCacheDir(BUILTIN_SKILL_REGISTRY), "skills", name);
+  return MOVED_TO_LEARNING.includes(name) && linkTarget === path.resolve(oldPath);
+}
+
+/**
+ * Decides what to do with an existing target of a locked skill. Links into the skill cache are
+ * ours to move; anything else is never removed, only accepted if it already matches the lock.
+ */
+async function reconcileLocked(
+  source: string,
+  target: string,
+  mode: SkillInstallMode,
+  manualOnly: boolean,
+  integrity: string,
+  overwrite: boolean
+): Promise<"replace" | "skipped" | "conflict"> {
+  if ((await fs.lstat(target)).isSymbolicLink()) {
+    const linkTarget = path.resolve(path.dirname(target), await fs.readlink(target));
+    if (mode === "link" && (await pointsAt(linkTarget, source))) return "skipped";
+    if (await isCacheLink(linkTarget)) return "replace";
+  }
+  const expected = manualOnly ? await hashSkillDir(source, patchManualOnly) : integrity;
+  const actual = await hashSkillDir(target).catch(() => null);
+  if (actual === expected) return "skipped";
+  if (overwrite) return "replace";
+  ui.warn(`${target} does not match ${LOCK_FILE} and was left untouched; move or delete it, or re-run install with --overwrite.`);
+  return "conflict";
+}
+
 async function installOne(
   source: string,
   target: string,
   mode: SkillInstallMode,
   overwrite: boolean,
-  manualOnly = false
+  manualOnly = false,
+  pin?: LockEntry
 ): Promise<SkillInstallAction> {
   const existing = await lstatOrNull(target);
-  if (existing) {
+  if (existing && pin) {
+    const decision = await reconcileLocked(source, target, mode, manualOnly, pin.integrity, overwrite);
+    if (decision !== "replace") return decision;
+    await fs.remove(target);
+  } else if (existing && mode === "link" && (await isStaleCacheLink(source, target))) {
+    await fs.unlink(target);
+  } else if (existing) {
     if (mode !== "copy" || !existing.isSymbolicLink()) return "skipped";
     if (!overwrite) return "conflict";
     await fs.remove(target);
@@ -118,16 +192,66 @@ export async function addSkills(
   names: readonly string[],
   options: AddSkillsOptions
 ): Promise<SkillInstallResult[]> {
+  const moved = registryId === BUILTIN_SKILL_REGISTRY ? names.filter((name) => MOVED_TO_LEARNING.includes(name)) : [];
+  if (!moved.length) return addFromRegistry(registryId, names, options);
+  ui.warn(`${moved.join(", ")} moved to ${LEARNING_SKILL_REGISTRY}; installing from there.`);
+  const kept = names.filter((name) => !moved.includes(name));
+  const results = kept.length ? await addFromRegistry(registryId, kept, options) : [];
+  results.push(...(await addFromRegistry(LEARNING_SKILL_REGISTRY, moved, options)));
+  if (!options.global) await dropMovedRecords(options.projectDir, moved);
+  return results;
+}
+
+/** Carries settings from each old built-in record to the learning one, so a skill is listed once. */
+async function dropMovedRecords(projectDir: string, moved: readonly string[]): Promise<void> {
+  const config = await readProjectConfig(projectDir);
+  if (!config) return;
+  const isOld = (skill: SkillRef) => skill.registry === BUILTIN_SKILL_REGISTRY && moved.includes(skill.name);
+  let next = { ...config, skills: config.skills.filter((skill) => !isOld(skill)) };
+  for (const ref of config.skills.filter(isOld)) next = upsertSkill(next, { ...ref, registry: LEARNING_SKILL_REGISTRY });
+  await writeProjectConfig(projectDir, next);
+}
+
+async function addFromRegistry(
+  registryId: string,
+  names: readonly string[],
+  options: AddSkillsOptions
+): Promise<SkillInstallResult[]> {
   names.forEach(validateSkillName);
   if (options.manualOnly && options.mode === "link") {
     throw new ValidationError(`--manual-only needs a copy install; it cannot be combined with --mode link.`);
   }
   const environments = await resolveEnvironments(options);
-  const root = await prepareRegistryById(options.projectDir, registryId);
+  const registry = await registrySource(options.projectDir, registryId);
+  let shared: string | undefined;
   const sources = new Map<string, string>();
+  const pins = new Map(options.pins);
   for (const name of names) {
+    const pin = pins.get(name);
+    if (pin && (registry.kind === "git") !== (pin.commit !== undefined)) {
+      throw new ValidationError(
+        `${LOCK_FILE} entry for ${registryId}/${name} does not fit a ${registry.kind} registry. Run: ${CLI_NAME} lock --update`
+      );
+    }
+    // A pinned commit never prepares (and so never moves) the shared checkout.
+    const root =
+      registry.kind === "git" && pin?.commit
+        ? await preparePinnedRegistry(registryId, registry.url, pin.commit)
+        : (shared ??= await prepareRegistry(registryId, registry));
     const contained = await resolveContainedSkill(root, name);
     if (!contained) throw new NotFoundError(`Skill "${name}" not found in registry ${registryId}.`);
+    if (pin) {
+      const actual = await hashSkillDir(contained.dir);
+      if (actual !== pin.integrity && registry.kind === "bundled") {
+        ui.warn(`${registryId}/${name} ships with this package and differs from ${LOCK_FILE}. Run: ${CLI_NAME} lock`);
+        pins.set(name, { ...pin, integrity: actual });
+      } else if (actual !== pin.integrity) {
+        throw new CliError(
+          `Integrity mismatch for ${registryId}/${name}: ${LOCK_FILE} has ${pin.integrity}, ${contained.dir} is ${actual}.`,
+          "INTEGRITY_MISMATCH"
+        );
+      }
+    }
     sources.set(name, contained.dir);
   }
 
@@ -137,7 +261,8 @@ export async function addSkills(
   for (const dir of skillRoots(environments, options)) {
     for (const [name, source] of sources) {
       const target = path.join(dir, name);
-      const action = await installOne(source, target, mode, options.overwrite ?? false, manualOnly);
+      const pin = pins.get(name);
+      const action = await installOne(source, target, mode, options.overwrite ?? false, manualOnly, pin);
       results.push({ registry: registryId, name, target, action });
     }
   }
@@ -149,7 +274,11 @@ export async function addSkills(
     );
     const conflicted = new Set(results.filter((r) => r.action === "conflict").map((r) => r.name));
     const patched = new Set(results.filter((r) => r.action === "copied").map((r) => r.name));
+    const installed = new Set(results.filter((r) => r.action !== "skipped").map((r) => r.name));
     for (const name of names) {
+      // A skipped skill keeps its existing record; do not claim it for a second registry.
+      const recordedElsewhere = config.skills.some((s) => s.name === name && s.registry !== registryId);
+      if (recordedElsewhere && !installed.has(name)) continue;
       const recordMode = manualOnly || options.mode !== undefined;
       config = upsertSkill(config, {
         registry: registryId,

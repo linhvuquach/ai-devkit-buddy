@@ -16,6 +16,7 @@ async function makeTemplates(dir: string, rule = "Rule body.\n") {
   await fs.outputFile(path.join(dir, "adapters/claude-code.md"), "claude adapter\n");
   await fs.outputFile(path.join(dir, "adapters/cursor.md"), "cursor adapter\n");
   await fs.outputFile(path.join(dir, "capabilities.json"), '{"fixture":true}\n');
+  await fs.outputFile(path.join(dir, "CONSTRAINTS.md"), "constraints\n");
 }
 
 const run = (harnesses: ("claude-code" | "cursor")[], dryRun = false) =>
@@ -220,3 +221,77 @@ describe("stackInit command", () => {
   });
 });
 
+
+describe("stack init --gates", () => {
+  const runGates = (dryRun = false) =>
+    stackInitProject({ projectDir: sb.project, harnesses: ["claude-code"], gates: true, dryRun, templatesDir: templates });
+  const checks = async () => JSON.parse(await read(".ai-devkit-buddy/gate.json")).checks;
+
+  it("writes CONSTRAINTS.md and prefills gate.json from the scripts present", async () => {
+    await fs.writeJson(path.join(sb.project, "package.json"), {
+      scripts: { test: "vitest", build: "tsc", typecheck: "tsc --noEmit" },
+    });
+    await runGates();
+    expect(await read("CONSTRAINTS.md")).toBe("constraints\n");
+    expect(await checks()).toEqual([
+      { name: "typecheck", command: "npm run typecheck" },
+      { name: "test", command: "npm run test" },
+    ]);
+  });
+
+  it("writes an empty list without package.json and skips the npm test placeholder", async () => {
+    await runGates();
+    expect(await checks()).toEqual([]);
+    await fs.remove(path.join(sb.project, ".ai-devkit-buddy/gate.json"));
+    await fs.writeJson(path.join(sb.project, "package.json"), {
+      scripts: { test: 'echo "Error: no test specified" && exit 1' },
+    });
+    await runGates();
+    expect(await checks()).toEqual([]);
+  });
+
+  it("never overwrites existing files", async () => {
+    await fs.outputFile(path.join(sb.project, "CONSTRAINTS.md"), "mine\n");
+    await fs.outputFile(path.join(sb.project, ".ai-devkit-buddy/gate.json"), "{}\n");
+    const report = await runGates();
+    expect(report.items.filter((i) => i.kind === "gate" || i.kind === "constraints").map((i) => i.action)).toEqual([
+      "unchanged",
+      "unchanged",
+    ]);
+    expect(await read("CONSTRAINTS.md")).toBe("mine\n");
+    expect(await read(".ai-devkit-buddy/gate.json")).toBe("{}\n");
+  });
+
+  it("dry run writes nothing", async () => {
+    const report = await runGates(true);
+    expect(report.items.find((i) => i.kind === "gate")!.action).toBe("created");
+    expect(await fs.readdir(sb.project)).toEqual([]);
+  });
+
+  it("does not write through a CONSTRAINTS.md symlink that dangles outside the project", async () => {
+    const outside = path.join(sb.root, "outside.md");
+    await fs.symlink(outside, path.join(sb.project, "CONSTRAINTS.md"));
+    await runGates();
+    expect(await fs.pathExists(outside)).toBe(false);
+  });
+
+  it("refuses a .ai-devkit-buddy folder that points outside the project", async () => {
+    const outside = path.join(sb.root, "outside-buddy");
+    await fs.ensureDir(outside);
+    await fs.symlink(outside, path.join(sb.project, ".ai-devkit-buddy"));
+    await expect(runGates()).rejects.toThrow(/outside the project/);
+    expect(await fs.readdir(outside)).toEqual([]);
+  });
+
+  it("stops on a broken package.json before writing anything", async () => {
+    await fs.writeFile(path.join(sb.project, "package.json"), "{");
+    await expect(runGates()).rejects.toThrow(/package\.json/);
+    expect(await fs.readdir(sb.project)).toEqual(["package.json"]);
+  });
+
+  it("is passed through by the command, with the real template", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await stackInit({ environment: "claude", gates: true }, sb.project);
+    expect(await read("CONSTRAINTS.md")).toContain("npx ai-devkit-buddy gate");
+  });
+});

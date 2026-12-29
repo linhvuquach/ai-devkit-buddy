@@ -1,6 +1,6 @@
 ---
-name: "pattern match algorithm"
-description: "Map a coding problem → **1–2 likely patterns** in ≤30 seconds using deterministic signals."
+name: pattern-match-algorithm
+description: "Map a coding problem → **1–2 likely patterns** in ≤30 seconds using deterministic signals. Use when solving a coding or algorithm problem and picking an approach."
 ---
 
 ## Core Procedure (MANDATORY ORDER)

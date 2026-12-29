@@ -59,7 +59,7 @@ export function renderInstallResults(results: readonly SkillInstallResult[]): vo
   }
   const conflicts = results.filter((result) => result.action === "conflict");
   if (conflicts.length) {
-    ui.warn(`${conflicts.length} conflict(s): an existing symlink blocks a copy install. Re-run with --overwrite.`);
+    ui.warn(`${conflicts.length} conflict(s): see any warnings above. install --overwrite replaces them.`);
   }
 }
 

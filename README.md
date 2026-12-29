@@ -10,7 +10,7 @@
 ## Features
 
 - **Multi-Agent Support**: Installs skills for **Claude Code** (`.claude/skills`), **Cursor** (`.cursor/skills`) and **OpenAI Codex** (`.agents/skills`).
-- **Registries**: A registry is any git repo or local folder with `skills/<name>/SKILL.md`. The built-ins are just one registry.
+- **Registries**: A registry is any git repo or local folder with `skills/<name>/SKILL.md`. The built-ins are two of them: core skills (`linhvuquach/ai-devkit-buddy`) and optional learning skills (`linhvuquach/ai-devkit-buddy-learning`, in `registries/learning`).
 - **Symlink by default**: Skills link into a shared cache (`~/.ai-devkit-buddy/skills-cache`), so one `skill update` refreshes every project. Use `--mode copy` for a local copy.
 - **Search**: `skill find` searches an index of every registry you use.
 - **Reproducible**: `.ai-devkit-buddy.json` lists environments, skills and extra registries; `install` replays it.
@@ -106,15 +106,38 @@ npx ai-devkit-buddy doctor --harness claude-code   # which pstack playbooks this
 
 Re-running it is safe: it reports `created`, `updated` or `unchanged` and leaves the rest of `CLAUDE.md` alone.
 
-`doctor` reports: two routers installed (error, exit code 1), no precedence policy, more than one TDD skill, shadowed or oversized skills, imported skills that could be manual-only, and two competing policies. With `--harness` it lists each pstack playbook as `full`, `partial` or `unsupported` for that harness. The support levels are claims, not test results: entries marked `inferred` in `capabilities.json` have not been run.
+`doctor` reports: two routers installed (error, exit code 1), no precedence policy, more than one TDD skill, shadowed or oversized skills, imported skills that could be manual-only, and two competing policies. With `--harness` it lists each pstack playbook as `full`, `partial` or `unsupported` for that harness. Only entries marked `tested` in `capabilities.json` have been run; `pstack-docs` entries are pstack's own claims and `inferred` ones are assumptions.
+
+### Presets and pinned versions
+
+```bash
+npx ai-devkit-buddy preset list
+npx ai-devkit-buddy preset apply lifecycle-core --stack   # install the set, then run stack init
+npx ai-devkit-buddy lock                                  # pin every installed skill
+npx ai-devkit-buddy lock --update                         # move the pins to the latest
+```
+
+A preset is a curated list of skills. Applying it records ordinary skill entries in `.ai-devkit-buddy.json`, so you can remove or change any of them afterwards. `lifecycle-core` combines the AI DevKit lifecycle with alignment skills from mattpocock/skills and on-demand reviews from addyosmani/agent-skills.
+
+`lock` writes `.ai-devkit-buddy.lock.json` with the commit and content hash of each skill; commit it. `install` then reproduces exactly that, and fails a skill whose content differs. Locking is opt-in: without the file, `install` behaves as before. Two limits: `install` leaves a copied or manual-only skill as it is, so after `lock --update` run `install --overwrite` to replace the ones that differ; and after upgrading this package, run `lock --update` if a built-in skill changed.
+
+### Quality gate
+
+```bash
+npx ai-devkit-buddy stack init --gates   # write CONSTRAINTS.md and .ai-devkit-buddy/gate.json
+npx ai-devkit-buddy gate                 # run the checks and scan the diff
+npx ai-devkit-buddy gate --base origin/main
+```
+
+`gate` runs the commands in `.ai-devkit-buddy/gate.json`, then fails if the diff adds skipped or focused tests, adds lint or type suppressions, deletes test files, or edits the gate's own files. It executes whatever that file lists, so review it like any script. It catches casual weakening, not a determined workaround: in CI, pass `--base` with the target branch so committed changes are scanned too.
 
 ### Authoring skills
 
-Run `npm run validate-skills [registry-root]` to lint a registry (default `src/templates`): valid folder names, matching frontmatter `name`, a `description` with a "Use when" trigger, and existing referenced files.
+Run `npm run validate-skills [registry-root]` to lint a registry (default `src/templates`): valid folder names, matching frontmatter `name`, a `description` with a "Use when" trigger, and existing referenced files. `npm run eval-skills` checks the bundled skills for duplicate names, oversized descriptions and descriptions too similar to route between. Both run in CI.
 
 ## Generated Structure
 
-Skills come from `src/templates/skills/<name>/` (each with a `SKILL.md`) and command templates from `src/templates/commands/*.md`. New templates are picked up automatically; there is no list to maintain.
+Core skills come from `src/templates/skills/<name>/` and learning skills from `registries/learning/skills/<name>/` (each with a `SKILL.md`) and command templates from `src/templates/commands/*.md`. New templates are picked up automatically; there is no list to maintain.
 
 ```
 .claude/  (or .cursor/)
@@ -138,9 +161,21 @@ Skills come from `src/templates/skills/<name>/` (each with a `SKILL.md`) and com
 | Name                     | Description                                                             |
 | ------------------------ | ----------------------------------------------------------------------- |
 | goal-review-coach        | Review, score and coach improvements to an individual work goal.        |
+| repo-onboarding          | Scan a repo and write a full onboarding document.                       |
+| pstack-ai-devkit         | Pick one owner when pstack and AI DevKit overlap.                       |
+
+**Learning skills** (not installed by `--built-in`)
+
+```bash
+npx ai-devkit-buddy skill add linhvuquach/ai-devkit-buddy-learning ts-code-kata
+```
+
+Projects that still list one of these under `linhvuquach/ai-devkit-buddy` are redirected on the next install.
+
+| Name                     | Description                                                             |
+| ------------------------ | ----------------------------------------------------------------------- |
 | gamify-prototype         | Build gamified interactive HTML design prototypes.                      |
 | pattern-match-algorithm  | Map a coding problem to 1–2 likely algorithm patterns.                  |
-| repo-onboarding          | Scan a repo and write a full onboarding document.                       |
 | tech-interviewer         | Run a mock interview or generate questions (frontend, C#/.NET, database). |
 | technical-topic-explorer | Feynman-style explainer grounded in cited production case studies.      |
 | ts-code-kata             | Practice TypeScript code katas with strict TDD.                         |

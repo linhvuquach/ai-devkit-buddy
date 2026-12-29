@@ -16,3 +16,4 @@
    - Run `figure-it-out` for that work instead.
    - Then give a short report: what was missing, what you did instead, the result, and your own evaluation of whether it is good enough or another approach is needed (and which).
    - Skip optional Cursor-only features with one line.
+8. `ai-devkit-buddy` manages the installed skills. Before any bulk skill install (`ai-devkit skill add --built-in`, `ai-devkit init --built-in`), even as a skill's startup step, check the skill folders and ask the user.

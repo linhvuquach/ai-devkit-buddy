@@ -1,0 +1,41 @@
+{
+  "name": "lifecycle-core",
+  "description": "AI DevKit lifecycle with verify, TDD and memory, plus alignment (mattpocock) and on-demand quality reviews (addyosmani)",
+  "skills": [
+    {
+      "registry": "codeaholicguy/ai-devkit",
+      "names": [
+        "dev-lifecycle",
+        "dev-worktree",
+        "dev-requirements",
+        "dev-design",
+        "dev-planning",
+        "dev-implementation",
+        "dev-testing",
+        "dev-review",
+        "dev-smoke",
+        "dev-simplify",
+        "dev-commit",
+        "dev-retro",
+        "task",
+        "verify",
+        "tdd",
+        "memory"
+      ]
+    },
+    {
+      "registry": "mattpocock/skills",
+      "names": ["grilling", "domain-modeling"]
+    },
+    {
+      "registry": "mattpocock/skills",
+      "names": ["grill-with-docs"],
+      "manualOnly": true
+    },
+    {
+      "registry": "addyosmani/agent-skills",
+      "names": ["security-and-hardening", "code-review-and-quality", "performance-optimization"],
+      "manualOnly": true
+    }
+  ]
+}
