@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `doctor` command: lints installed skills for router, TDD, shadowing and description-size collisions, and with `--harness` reports which pstack playbooks Claude Code or Cursor support.
+- `stack init` command: writes an always-on rule, the `stack-policy` skill, one adapter per environment and the pstack capability map into a project.
+- `skill add --manual-only`: installs a copy with `disable-model-invocation: true`, recorded in the project config and replayed by `install`.
 - Review prompt template that review specific logic of code.
 - Check security-auditor template that check security of code.
 - Check performance prompt template that check performance of code.

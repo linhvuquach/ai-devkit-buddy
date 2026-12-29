@@ -39,7 +39,18 @@ export function parseProjectConfig(raw: unknown, where: string = CONFIG_FILE): P
     if (skill.mode !== undefined && skill.mode !== "link" && skill.mode !== "copy") {
       throw new ValidationError(`${where}: skill mode must be "link" or "copy".`);
     }
-    return { registry: skill.registry, name: skill.name, ...(skill.mode ? { mode: skill.mode } : {}) };
+    if (skill.manualOnly !== undefined && typeof skill.manualOnly !== "boolean") {
+      throw new ValidationError(`${where}: skill manualOnly must be true or false.`);
+    }
+    if (skill.manualOnly && skill.mode === "link") {
+      throw new ValidationError(`${where}: skill "${skill.name}" cannot be manualOnly with mode "link"; use "copy".`);
+    }
+    return {
+      registry: skill.registry,
+      name: skill.name,
+      ...(skill.mode ? { mode: skill.mode } : {}),
+      ...(skill.manualOnly !== undefined ? { manualOnly: skill.manualOnly } : {}),
+    };
   });
 
   const config: ProjectConfig = { environments, skills };
@@ -75,12 +86,16 @@ export function addEnvironments(config: ProjectConfig, codes: readonly Environme
   return { ...config, environments: [...new Set([...config.environments, ...codes])] };
 }
 
-/** Idempotent upsert keyed by registry + name; `mode` changes only when given explicitly. */
+/** Idempotent upsert keyed by registry + name; `mode` and `manualOnly` change only when given explicitly. */
 export function upsertSkill(config: ProjectConfig, ref: SkillRef): ProjectConfig {
   const index = config.skills.findIndex((s) => s.registry === ref.registry && s.name === ref.name);
   if (index === -1) return { ...config, skills: [...config.skills, ref] };
   const skills = [...config.skills];
-  skills[index] = ref.mode ? { ...skills[index], mode: ref.mode } : skills[index];
+  skills[index] = {
+    ...skills[index],
+    ...(ref.mode ? { mode: ref.mode } : {}),
+    ...(ref.manualOnly !== undefined ? { manualOnly: ref.manualOnly } : {}),
+  };
   return { ...config, skills };
 }
 

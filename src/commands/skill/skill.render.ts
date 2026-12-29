@@ -87,7 +87,11 @@ export function renderProjectSkills(skills: readonly InstalledSkill[]): void {
   ui.text("Installed Skills:", { breakline: true });
   ui.table({
     headers: ["Skill Name", "Registry", "Environments"],
-    rows: skills.map((skill) => [skill.name, skill.registry, skill.environments.join(", ")]),
+    rows: skills.map((skill) => [
+      skill.manualOnly ? `${skill.name} (manual-only)` : skill.name,
+      skill.registry,
+      skill.environments.join(", "),
+    ]),
     columnStyles: [pc.cyan, pc.dim, pc.green],
   });
   ui.text(`Total: ${formatCount(skills.length, "skill")}`, { breakline: true });

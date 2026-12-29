@@ -1,0 +1,18 @@
+# Stack rule: AI DevKit, pstack, mattpocock/skills, addyosmani/agent-skills
+
+1. Pick a lane and say which one before other work.
+   - Quick lane (default, for an ad-hoc change or fix): the matching pstack playbook owns it.
+   - Tracked lane: `dev-lifecycle` owns it. Use it only when the user names `dev-lifecycle`, asks for the next phase, or continues a feature that already has docs.
+   - If the user names one skill, that skill wins. If they name two, the later one wins.
+2. One owner at a time. Never run two skills that do the same job.
+3. Quality floor, both lanes:
+   - Show fresh verification output before you claim done.
+   - Never weaken a test, lint rule or threshold to go green.
+   - If a `CONSTRAINTS.md` exists, honour it.
+4. For a fuzzy goal, run an alignment step first if a grilling or glossary skill is installed.
+5. When two installed skills overlap, load the `stack-policy` skill for the tables.
+6. Read the harness adapter named on the line below this rule for tool names, and apply the fallback policy.
+7. Fallback policy: if a playbook requires a capability this harness lacks (level `none` in `.ai-devkit-buddy/stack/capabilities.json`, or its stand-in fails), do not skip it silently.
+   - Run `figure-it-out` for that work instead.
+   - Then give a short report: what was missing, what you did instead, the result, and your own evaluation of whether it is good enough or another approach is needed (and which).
+   - Skip optional Cursor-only features with one line.

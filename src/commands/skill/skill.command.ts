@@ -70,13 +70,17 @@ export function registerSkillCommands(program: Command, projectDir: string): voi
     .addOption(envOption())
     .addOption(new Option("--mode <mode>", "install mode").choices(["link", "copy"]))
     .option("--overwrite", "replace an existing symlink when installing with --mode copy")
+    .option("--manual-only", "install a copy the model cannot auto-invoke (disable-model-invocation: true)")
     .action(
       withErrorHandler(
         async (
           registryArg: string | undefined,
           nameArgs: string[],
-          flags: ScopeFlags & { builtIn?: boolean; mode?: SkillInstallMode; overwrite?: boolean }
+          flags: ScopeFlags & { builtIn?: boolean; mode?: SkillInstallMode; overwrite?: boolean; manualOnly?: boolean }
         ) => {
+          if (flags.manualOnly && flags.mode === "link") {
+            throw new CliError("--manual-only installs a copy; it cannot be combined with --mode link.");
+          }
           const registry = flags.builtIn ? BUILTIN_SKILL_REGISTRY : registryArg;
           if (!registry) {
             throw new CliError(`Specify a registry. Run: ${CLI_NAME} skill add <registry> <skill-name> (or --built-in)`);
@@ -94,10 +98,14 @@ export function registerSkillCommands(program: Command, projectDir: string): voi
             projectDir,
             global: flags.global,
             environments: envCodes(flags),
-            mode: flags.mode,
+            mode: flags.manualOnly ? "copy" : flags.mode,
+            manualOnly: flags.manualOnly,
             overwrite: flags.overwrite,
           });
           renderInstallResults(results);
+          if (flags.manualOnly && results.some((result) => result.action === "skipped")) {
+            ui.warn("Some skills were already installed and were left unchanged, so they can still run on their own. Remove them first (skill remove <name>), then add them again with --manual-only.");
+          }
           if (results.some((result) => result.action === "conflict")) process.exitCode = 1;
         }
       )

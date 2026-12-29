@@ -32,6 +32,8 @@ export const PACKAGE_VERSION: string = JSON.parse(
 ).version;
 export const TEMPLATES_ROOT = path.join(PACKAGE_ROOT, "src", "templates");
 export const COMMAND_TEMPLATES_DIR = path.join(TEMPLATES_ROOT, "commands");
+export const STACK_TEMPLATES_DIR = path.join(TEMPLATES_ROOT, "stack");
+export const CAPABILITIES_FILE = path.join(STACK_TEMPLATES_DIR, "capabilities.json");
 export const BUNDLED_INDEX_FILE = path.join(PACKAGE_ROOT, "skills", "index.json");
 
 export function officialRegistryFile(): string {

@@ -2,6 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createSandbox, writeSkill, type Sandbox } from "../../../test-helpers";
+import { ValidationError } from "../../../util/errors";
 import { addSkills, listGlobalSkills, listInstalledSkills, listSkills, removeSkill } from "./installer.service";
 
 let sandbox: Sandbox;
@@ -108,6 +109,54 @@ describe("addSkills", () => {
       { environment: "codex", name: "alpha", path: path.join(sandbox.userHome, ".codex/skills/alpha") },
     ]);
     expect((await readConfig()).skills).toEqual([]);
+  });
+});
+
+describe("addSkills manualOnly", () => {
+  const sourceFile = () => path.join(registry, "skills", "alpha", "SKILL.md");
+
+  it("copies, patches only the copy, leaves the source untouched and records it", async () => {
+    const before = await fs.readFile(sourceFile());
+    await addSkills("me/reg", ["alpha"], { projectDir: sandbox.project, environments: ["claude"], manualOnly: true });
+
+    expect((await fs.lstat(claudeTarget("alpha"))).isSymbolicLink()).toBe(false);
+    const copy = await fs.readFile(path.join(claudeTarget("alpha"), "SKILL.md"), "utf8");
+    expect(copy).toContain("disable-model-invocation: true\n---");
+    expect(Buffer.compare(await fs.readFile(sourceFile()), before)).toBe(0);
+    expect((await readConfig()).skills).toEqual([
+      { registry: "me/reg", name: "alpha", mode: "copy", manualOnly: true },
+    ]);
+    expect(await listInstalledSkills(sandbox.project)).toEqual([
+      expect.objectContaining({ name: "alpha", manualOnly: true }),
+    ]);
+  });
+
+  it("reports a conflict for an existing symlink and does not record manualOnly", async () => {
+    const env = { projectDir: sandbox.project, environments: ["claude" as const] };
+    await addSkills("me/reg", ["alpha"], env);
+    const results = await addSkills("me/reg", ["alpha"], { ...env, manualOnly: true });
+    expect(results.map((r) => r.action)).toEqual(["conflict"]);
+    expect((await fs.lstat(claudeTarget("alpha"))).isSymbolicLink()).toBe(true);
+    expect((await readConfig()).skills[0].manualOnly).toBeUndefined();
+  });
+
+  it("installs globally without a config record", async () => {
+    await addSkills("me/reg", ["alpha"], {
+      projectDir: sandbox.project,
+      global: true,
+      environments: ["claude"],
+      manualOnly: true,
+    });
+    const target = path.join(sandbox.userHome, ".claude/skills/alpha");
+    expect((await fs.lstat(target)).isSymbolicLink()).toBe(false);
+    expect(await fs.readFile(path.join(target, "SKILL.md"), "utf8")).toContain("disable-model-invocation: true");
+    expect((await readConfig()).skills).toEqual([]);
+  });
+
+  it("rejects manualOnly with mode link", async () => {
+    await expect(
+      addSkills("me/reg", ["alpha"], { projectDir: sandbox.project, manualOnly: true, mode: "link" })
+    ).rejects.toThrow(ValidationError);
   });
 });
 

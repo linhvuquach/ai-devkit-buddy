@@ -49,19 +49,30 @@ export async function installFromConfig({
     await writeProjectConfig(projectDir, config);
   }
 
-  const groups = new Map<string, { registry: string; mode?: SkillInstallMode; names: string[] }>();
+  const groups = new Map<string, { registry: string; mode?: SkillInstallMode; manualOnly?: boolean; names: string[] }>();
   for (const skill of desired.skills) {
-    const key = `${skill.registry}\0${skill.mode ?? ""}`;
-    const group = groups.get(key) ?? { registry: skill.registry, mode: skill.mode, names: [] };
+    const key = `${skill.registry}\0${skill.mode ?? ""}\0${skill.manualOnly ? "manual" : ""}`;
+    const group = groups.get(key) ?? {
+      registry: skill.registry,
+      mode: skill.mode,
+      ...(skill.manualOnly ? { manualOnly: true } : {}),
+      names: [],
+    };
     group.names.push(skill.name);
     groups.set(key, group);
   }
 
   const report: InstallReport = { results: [], failures: [] };
-  for (const { registry, mode, names } of groups.values()) {
+  for (const { registry, mode, manualOnly, names } of groups.values()) {
     try {
       report.results.push(
-        ...(await addSkills(registry, names, { projectDir, environments: desired.environments, mode, overwrite }))
+        ...(await addSkills(registry, names, {
+          projectDir,
+          environments: desired.environments,
+          mode,
+          manualOnly,
+          overwrite,
+        }))
       );
     } catch (error) {
       report.failures.push({ registry, names, error: errorMessage(error) });

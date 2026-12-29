@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseProjectConfig, planSkillRegistryAdd, planSkillRegistryRemove } from "./config";
+import { parseProjectConfig, upsertSkill, planSkillRegistryAdd, planSkillRegistryRemove } from "./config";
 
 describe("parseProjectConfig", () => {
   it("reads the legacy tracker shape and drops its keys", () => {
@@ -30,6 +30,27 @@ describe("parseProjectConfig", () => {
       'skill mode must be "link" or "copy"'
     );
     expect(() => parseProjectConfig({ registries: { "a/b": 1 } })).toThrow('"registries" must map');
+  });
+});
+
+describe("manualOnly", () => {
+  const skill = (extra: object) => ({ skills: [{ registry: "a/b", name: "x", ...extra }] });
+
+  it("reads true and false", () => {
+    expect(parseProjectConfig(skill({ manualOnly: true, mode: "copy" })).skills[0].manualOnly).toBe(true);
+    expect(parseProjectConfig(skill({ manualOnly: false })).skills[0].manualOnly).toBe(false);
+    expect("manualOnly" in parseProjectConfig(skill({})).skills[0]).toBe(false);
+  });
+
+  it("rejects non-booleans and the link mode", () => {
+    expect(() => parseProjectConfig(skill({ manualOnly: "yes" }))).toThrow("manualOnly must be true or false");
+    expect(() => parseProjectConfig(skill({ manualOnly: true, mode: "link" }))).toThrow('mode "link"');
+  });
+
+  it("upsertSkill changes manualOnly only when given", () => {
+    const base = { environments: [], skills: [{ registry: "a/b", name: "x", mode: "copy" as const, manualOnly: true }] };
+    expect(upsertSkill(base, { registry: "a/b", name: "x" }).skills[0].manualOnly).toBe(true);
+    expect(upsertSkill(base, { registry: "a/b", name: "x", manualOnly: false }).skills[0].manualOnly).toBe(false);
   });
 });
 

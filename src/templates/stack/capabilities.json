@@ -1,0 +1,411 @@
+{
+  "schemaVersion": 1,
+  "pstack": {
+    "version": "0.15.51",
+    "commit": "3f7f415a493a0d5d42c8a178469f0146e8e7f6a1"
+  },
+  "capabilities": {
+    "todo-list": "A todo list the agent keeps and updates across phases (Cursor todolist tool).",
+    "subagent": "Spawn delegated workers with their own brief and result (Cursor Task).",
+    "skill-invocation": "Run another pstack skill by name from inside a playbook (/name or 'the name skill').",
+    "worktree-isolation": "Run a worker in its own git worktree so parallel edits do not collide.",
+    "cloud-agent": "Cursor cloud agent: a long-lived remote worker on its own machine that survives the parent.",
+    "scheduled-loop": "Re-run a prompt on an interval or wake on an event (Cursor /loop).",
+    "ui-proof": "Drive and screenshot a real UI to prove behaviour (control-ui from cursor-team-kit).",
+    "cli-proof": "Run the real CLI or process as a user would to prove behaviour (control-cli from cursor-team-kit).",
+    "deslop": "Strip slop from a diff before commit (/deslop from cursor-team-kit).",
+    "pr-cli": "Create, view, edit and merge PRs from the command line (gh, or origin pr).",
+    "pr-watcher": "Poll PR status, checks and threads (pstack scripts/watch-pr/watch-pr).",
+    "transcripts": "Read prior agent session transcripts for the current workspace.",
+    "skill-authoring": "Author SKILL.md files with the harness's built-in helper (Cursor create-skill).",
+    "bugbot": "Cursor Bugbot automated PR review comments and check.",
+    "model-routing": "Pick a model and effort per subagent role from the pstack-models rule."
+  },
+  "harnesses": {
+    "claude-code": {
+      "todo-list": {
+        "level": "mapped",
+        "source": "pstack-docs",
+        "note": "TodoWrite when offered, otherwise a list kept in the reply. Claude Code 2.1.352 headless lists TaskCreate, TaskUpdate and TaskList and no TodoWrite; neither the Feature nor the Bug fix run used any todo tool."
+      },
+      "subagent": {
+        "level": "mapped",
+        "source": "pstack-docs",
+        "note": "Task becomes Agent. Claude Code 2.1.352 headless lists the tool as Task, and an Agent call worked (four parallel reviewers in one run). The Feature and Bug fix runs did not delegate: the agent judged both changes too small and said so."
+      },
+      "skill-invocation": {
+        "level": "mapped",
+        "source": "pstack-docs",
+        "note": "Read the other skill's SKILL.md and follow it; the Skill tool refuses most pstack skills."
+      },
+      "worktree-isolation": {
+        "level": "mapped",
+        "source": "pstack-docs",
+        "note": "Agent with isolation: worktree."
+      },
+      "cloud-agent": {
+        "level": "shim",
+        "source": "pstack-docs",
+        "note": "No cloud agents; cloud maps to a local worktree worker, steps needing the agent itself are skipped and it does not survive a dead session."
+      },
+      "scheduled-loop": {
+        "level": "shim",
+        "source": "inferred",
+        "note": "ScheduleWakeup, CronCreate and the loop skill are present in a headless claude -p session (checked 2026-12-28, Claude Code 2.1.352). A loop firing was not observed, so this stays inferred."
+      },
+      "ui-proof": {
+        "level": "shim",
+        "source": "inferred",
+        "note": "A headless claude -p session exposes no browser or computer-use tools (checked 2026-12-28, Claude Code 2.1.352). Interactive use of the built-in browser, Chrome extension or computer-use was not tried, so this stays inferred."
+      },
+      "cli-proof": {
+        "level": "shim",
+        "source": "tested",
+        "note": "Tested 2026-12-28 on Claude Code 2.1.352 with pstack 0.15.51 (headless claude -p). Bug fix reproduced the bug with the real CLI (node cli.js) through Bash, then re-ran it after the fix. Covers a plain non-interactive CLI only; a TTY or long-running process was not tried."
+      },
+      "deslop": {
+        "level": "shim",
+        "source": "tested",
+        "note": "Tested 2026-12-28 on Claude Code 2.1.352 with pstack 0.15.51 (headless claude -p). /simplify ran on an uncommitted diff, dispatched four review subagents, applied two cleanups and kept the suite green. Heavier than /deslop: it also reviews and may touch tests."
+      },
+      "pr-cli": {
+        "level": "mapped",
+        "source": "pstack-docs",
+        "note": "Forge command from the step, such as gh pr create; not a skip."
+      },
+      "pr-watcher": {
+        "level": "mapped",
+        "source": "tested",
+        "note": "Tested 2026-12-28 on Claude Code 2.1.352 with pstack 0.15.51 (headless claude -p). watch-pr/watch-pr ran from the plugin cache with bun 1.3.13 and gh (first run installs its dependencies with bun install --frozen-lockfile); --status-only --pretty returned a status table for a real PR. Polling and queued-stack modes were not run."
+      },
+      "transcripts": {
+        "level": "mapped",
+        "source": "pstack-docs",
+        "note": "Read ~/.claude/projects/<slug>/<session>.jsonl instead of agent-transcripts."
+      },
+      "skill-authoring": {
+        "level": "shim",
+        "source": "tested",
+        "note": "Tested 2026-12-28 on Claude Code 2.1.352 with pstack 0.15.51 (headless claude -p). The authoring-a-skill playbook produced a valid SKILL.md written by hand and checked its frontmatter and references. Writes under .claude/ are blocked in headless accept-edits mode even with an allow rule; interactive sessions prompt instead."
+      },
+      "bugbot": {
+        "level": "none",
+        "source": "pstack-docs",
+        "note": "Cursor-only; steps that start or configure Bugbot are skipped with one line."
+      },
+      "model-routing": {
+        "level": "mapped",
+        "source": "pstack-docs",
+        "note": "~/.claude/rules/pstack-models.md; non-Claude slugs fall back to the session model."
+      }
+    },
+    "cursor": {
+      "todo-list": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "subagent": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "skill-invocation": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "worktree-isolation": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "cloud-agent": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "scheduled-loop": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "ui-proof": {
+        "level": "native",
+        "source": "pstack-docs",
+        "note": "Needs the cursor-team-kit plugin (control-ui)."
+      },
+      "cli-proof": {
+        "level": "native",
+        "source": "pstack-docs",
+        "note": "Needs the cursor-team-kit plugin (control-cli)."
+      },
+      "deslop": {
+        "level": "native",
+        "source": "pstack-docs",
+        "note": "Needs the cursor-team-kit plugin (/deslop)."
+      },
+      "pr-cli": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "pr-watcher": {
+        "level": "native",
+        "source": "pstack-docs",
+        "note": "babysit.md and shipping.md name scripts/watch-pr/watch-pr, which pstack ships."
+      },
+      "transcripts": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "skill-authoring": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "bugbot": {
+        "level": "native",
+        "source": "pstack-docs"
+      },
+      "model-routing": {
+        "level": "native",
+        "source": "pstack-docs"
+      }
+    }
+  },
+  "playbooks": {
+    "authoring-a-skill": {
+      "requires": [
+        "skill-authoring",
+        "pr-cli"
+      ],
+      "optional": [
+        "deslop"
+      ]
+    },
+    "autonomous-run": {
+      "requires": [
+        "scheduled-loop",
+        "subagent",
+        "skill-invocation"
+      ],
+      "optional": [
+        "todo-list"
+      ]
+    },
+    "autopilot-full": {
+      "requires": [
+        "subagent",
+        "worktree-isolation",
+        "pr-cli",
+        "scheduled-loop",
+        "cli-proof",
+        "skill-invocation"
+      ],
+      "optional": [
+        "cloud-agent",
+        "ui-proof",
+        "deslop",
+        "pr-watcher",
+        "bugbot",
+        "model-routing"
+      ]
+    },
+    "autopilot-stack": {
+      "requires": [
+        "subagent",
+        "worktree-isolation",
+        "pr-cli",
+        "scheduled-loop",
+        "cli-proof",
+        "skill-invocation"
+      ],
+      "optional": [
+        "cloud-agent",
+        "ui-proof",
+        "deslop",
+        "pr-watcher",
+        "bugbot",
+        "model-routing"
+      ]
+    },
+    "babysit": {
+      "requires": [
+        "pr-cli",
+        "pr-watcher"
+      ],
+      "optional": [
+        "bugbot"
+      ]
+    },
+    "bug-fix": {
+      "requires": [
+        "subagent",
+        "pr-cli",
+        "skill-invocation"
+      ],
+      "optional": [
+        "cli-proof",
+        "ui-proof",
+        "scheduled-loop",
+        "deslop",
+        "model-routing"
+      ]
+    },
+    "eval": {
+      "requires": [
+        "subagent",
+        "transcripts",
+        "skill-invocation"
+      ],
+      "optional": [
+        "model-routing"
+      ]
+    },
+    "feature": {
+      "requires": [
+        "subagent",
+        "todo-list",
+        "pr-cli",
+        "skill-invocation"
+      ],
+      "optional": [
+        "cli-proof",
+        "ui-proof",
+        "worktree-isolation",
+        "deslop",
+        "model-routing"
+      ]
+    },
+    "hillclimb": {
+      "requires": [
+        "subagent",
+        "pr-cli",
+        "skill-invocation"
+      ],
+      "optional": [
+        "worktree-isolation",
+        "scheduled-loop",
+        "deslop",
+        "model-routing"
+      ]
+    },
+    "investigation": {
+      "requires": [
+        "skill-invocation"
+      ],
+      "optional": [
+        "subagent"
+      ]
+    },
+    "multi-phase-plan": {
+      "requires": [
+        "skill-invocation"
+      ]
+    },
+    "opening-a-pr": {
+      "requires": [
+        "pr-cli"
+      ],
+      "optional": [
+        "deslop",
+        "worktree-isolation"
+      ]
+    },
+    "pause-safely": {
+      "requires": [],
+      "optional": [
+        "subagent"
+      ]
+    },
+    "perf-issue": {
+      "requires": [
+        "subagent",
+        "pr-cli",
+        "skill-invocation"
+      ],
+      "optional": [
+        "cli-proof",
+        "ui-proof",
+        "deslop",
+        "model-routing"
+      ]
+    },
+    "prototype": {
+      "requires": [
+        "skill-invocation"
+      ],
+      "optional": [
+        "ui-proof"
+      ]
+    },
+    "refactoring": {
+      "requires": [
+        "subagent",
+        "pr-cli",
+        "skill-invocation"
+      ],
+      "optional": [
+        "cli-proof",
+        "deslop",
+        "model-routing"
+      ]
+    },
+    "runtime-forensics": {
+      "requires": [
+        "ui-proof"
+      ],
+      "optional": [
+        "cli-proof",
+        "subagent",
+        "model-routing"
+      ]
+    },
+    "session-pickup": {
+      "requires": [
+        "transcripts",
+        "skill-invocation"
+      ],
+      "optional": [
+        "subagent",
+        "cloud-agent",
+        "model-routing"
+      ]
+    },
+    "shipping": {
+      "requires": [
+        "subagent",
+        "worktree-isolation",
+        "pr-cli",
+        "cli-proof"
+      ],
+      "optional": [
+        "cloud-agent",
+        "ui-proof",
+        "scheduled-loop",
+        "pr-watcher"
+      ]
+    },
+    "trace-forensics": {
+      "requires": [
+        "subagent"
+      ],
+      "optional": [
+        "model-routing"
+      ]
+    },
+    "visual-parity": {
+      "requires": [
+        "ui-proof",
+        "subagent",
+        "worktree-isolation",
+        "pr-cli"
+      ],
+      "optional": [
+        "scheduled-loop",
+        "deslop"
+      ]
+    },
+    "worktree-cleanup": {
+      "requires": [],
+      "optional": [
+        "transcripts",
+        "subagent",
+        "model-routing"
+      ]
+    }
+  }
+}

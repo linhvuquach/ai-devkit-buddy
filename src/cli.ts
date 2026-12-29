@@ -1,8 +1,10 @@
 import { Command } from "commander";
 import { CLI_NAME, CONFIG_FILE, PACKAGE_VERSION } from "./constants";
+import { doctor, type DoctorFlags } from "./commands/doctor";
 import { init } from "./commands/init";
 import { install } from "./commands/install";
 import { registerSkillCommands } from "./commands/skill/skill.command";
+import { stackInit, type StackInitFlags } from "./commands/stack";
 import { withErrorHandler } from "./util/errors";
 
 export function createProgram(projectDir: string = process.cwd()): Command {
@@ -31,6 +33,23 @@ export function createProgram(projectDir: string = process.cwd()): Command {
     .option("-c, --config <path>", "config file to install from", CONFIG_FILE)
     .option("--overwrite", "replace existing symlinks for copy-mode skills")
     .action(withErrorHandler((flags: { config: string; overwrite?: boolean }) => install(flags, projectDir)));
+
+  program
+    .command("doctor")
+    .description("Check installed skills for collisions and report which pstack playbooks a harness supports")
+    .option("--harness <harness>", "report playbook support for: claude-code, cursor")
+    .option("--json", "print findings as JSON")
+    .option("-g, --global", "also scan global skill directories")
+    .action(withErrorHandler((flags: DoctorFlags) => doctor(flags, projectDir)));
+
+  program
+    .command("stack")
+    .description("Manage the stack policy that keeps pstack, AI DevKit and other skill sets from colliding")
+    .command("init")
+    .description("Write the always-on rule, the stack-policy skill and one adapter per environment")
+    .option("-e, --environment <envs>", "comma-separated environments: claude, cursor (default: the project's)")
+    .option("--dry-run", "print what would be written without writing")
+    .action(withErrorHandler((flags: StackInitFlags) => stackInit(flags, projectDir)));
 
   registerSkillCommands(program, projectDir);
   return program;

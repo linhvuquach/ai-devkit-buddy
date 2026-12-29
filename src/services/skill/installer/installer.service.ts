@@ -23,6 +23,7 @@ import { discoverRegistrySkills, resolveContainedSkill } from "../registry/regis
 import { prepareRegistry } from "../registry/registry-source";
 import { fetchMergedRegistry } from "../registry/registry.service";
 import { isValidSkillName, validateRegistryId, validateSkillName } from "../skill-validation";
+import { patchManualOnly } from "./manual-only";
 
 export interface InstallScope {
   projectDir: string;
@@ -33,6 +34,8 @@ export interface InstallScope {
 export interface AddSkillsOptions extends InstallScope {
   mode?: SkillInstallMode;
   overwrite?: boolean;
+  /** Install as a copy with `disable-model-invocation: true`; incompatible with mode "link". */
+  manualOnly?: boolean;
 }
 
 async function prepareRegistryById(projectDir: string, registryId: string): Promise<string> {
@@ -71,7 +74,8 @@ async function installOne(
   source: string,
   target: string,
   mode: SkillInstallMode,
-  overwrite: boolean
+  overwrite: boolean,
+  manualOnly = false
 ): Promise<SkillInstallAction> {
   const existing = await lstatOrNull(target);
   if (existing) {
@@ -96,6 +100,16 @@ async function installOne(
       return real !== null && (real === realSource || isInside(realSource, real));
     },
   });
+  if (manualOnly) {
+    // Patch only the fresh copy (dereference: true above), never the shared source.
+    const file = path.join(target, "SKILL.md");
+    try {
+      await fs.writeFile(file, patchManualOnly(await fs.readFile(file, "utf8")));
+    } catch (error) {
+      await fs.remove(target);
+      throw error;
+    }
+  }
   return "copied";
 }
 
@@ -105,6 +119,9 @@ export async function addSkills(
   options: AddSkillsOptions
 ): Promise<SkillInstallResult[]> {
   names.forEach(validateSkillName);
+  if (options.manualOnly && options.mode === "link") {
+    throw new ValidationError(`--manual-only needs a copy install; it cannot be combined with --mode link.`);
+  }
   const environments = await resolveEnvironments(options);
   const root = await prepareRegistryById(options.projectDir, registryId);
   const sources = new Map<string, string>();
@@ -114,12 +131,13 @@ export async function addSkills(
     sources.set(name, contained.dir);
   }
 
-  const mode = options.mode ?? "link";
+  const manualOnly = options.manualOnly ?? false;
+  const mode = manualOnly ? "copy" : (options.mode ?? "link");
   const results: SkillInstallResult[] = [];
   for (const dir of skillRoots(environments, options)) {
     for (const [name, source] of sources) {
       const target = path.join(dir, name);
-      const action = await installOne(source, target, mode, options.overwrite ?? false);
+      const action = await installOne(source, target, mode, options.overwrite ?? false, manualOnly);
       results.push({ registry: registryId, name, target, action });
     }
   }
@@ -130,9 +148,16 @@ export async function addSkills(
       environments
     );
     const conflicted = new Set(results.filter((r) => r.action === "conflict").map((r) => r.name));
+    const patched = new Set(results.filter((r) => r.action === "copied").map((r) => r.name));
     for (const name of names) {
-      const recordMode = options.mode && !conflicted.has(name);
-      config = upsertSkill(config, { registry: registryId, name, ...(recordMode ? { mode: options.mode } : {}) });
+      const recordMode = manualOnly || options.mode !== undefined;
+      config = upsertSkill(config, {
+        registry: registryId,
+        name,
+        ...(recordMode && !conflicted.has(name) ? { mode } : {}),
+        // Only claim manual-only when a fresh copy was patched in this run.
+        ...(manualOnly && patched.has(name) ? { manualOnly: true } : {}),
+      });
     }
     await writeProjectConfig(options.projectDir, config);
   }
@@ -162,6 +187,8 @@ export interface InstalledSkill {
   name: string;
   registry: string;
   environments: EnvironmentCode[];
+  /** From the project config record; set only when true. */
+  manualOnly?: boolean;
 }
 
 async function registryFromDisk(folder: string): Promise<string> {
@@ -182,8 +209,10 @@ export async function listInstalledSkills(projectDir: string): Promise<Installed
   if (!config) throw new ConfigNotFoundError(`No project config found. Run: ${CLI_NAME} init`);
 
   const registryByName = new Map<string, string>();
+  const manualOnlyNames = new Set<string>();
   for (const skill of config.skills) {
     if (!registryByName.has(skill.name)) registryByName.set(skill.name, skill.registry);
+    if (skill.manualOnly) manualOnlyNames.add(skill.name);
   }
 
   const folderByName = new Map<string, string>();
@@ -203,6 +232,7 @@ export async function listInstalledSkills(projectDir: string): Promise<Installed
       name,
       registry: registryByName.get(name) ?? (await registryFromDisk(folder)),
       environments: [...environments],
+      ...(manualOnlyNames.has(name) ? { manualOnly: true } : {}),
     });
   }
   rows.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
