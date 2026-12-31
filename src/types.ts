@@ -16,6 +16,8 @@ export interface SkillRef {
   registry: string;
   name: string;
   mode?: SkillInstallMode;
+  /** Installed as a copy with `disable-model-invocation: true`, so it only runs when named. */
+  manualOnly?: boolean;
 }
 
 /** Registry id -> raw source string, as written in a config file. */
