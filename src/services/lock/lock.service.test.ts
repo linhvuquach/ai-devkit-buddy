@@ -49,7 +49,7 @@ describe("lockfile", () => {
 
     const report = await lockProject(sandbox.project, { update: true });
     expect(report.updated.map((e) => e.commit)).toEqual([head()]);
-    expect((await install()).results.map((r) => r.action)).toEqual(["symlinked"]);
+    // `lock` repoints the link itself, before any install.
     expect(await skillText()).toContain("second version");
     expect((await install()).results.map((r) => r.action)).toEqual(["skipped"]);
   });
@@ -95,7 +95,6 @@ describe("lockfile", () => {
     await install();
     const shared = await fs.readlink(target());
     await lockProject(sandbox.project);
-    expect((await install()).results.map((r) => r.action)).toEqual(["symlinked"]);
     expect(await fs.readlink(target())).not.toBe(shared);
     expect(await fs.readlink(target())).toContain(path.join(skillCacheDir(), ".pins"));
   });

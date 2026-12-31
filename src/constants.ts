@@ -14,8 +14,10 @@ export const MOVED_TO_LEARNING: readonly string[] = [
   "pattern-match-algorithm",
   "tech-interviewer",
   "technical-topic-explorer",
-  "ts-code-kata",
+  "goal-review-coach",
 ];
+/** Skills that no longer ship; old records and links are cleaned up. */
+export const RETIRED_SKILLS: readonly string[] = ["pstack-ai-devkit", "repo-onboarding", "ts-code-kata"];
 
 export const DEFAULT_INDEX_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_SKILL_ENTRIES = 10_000;
@@ -41,7 +43,6 @@ export const PACKAGE_VERSION: string = JSON.parse(
 ).version;
 export const TEMPLATES_ROOT = path.join(PACKAGE_ROOT, "src", "templates");
 export const LEARNING_ROOT = path.join(PACKAGE_ROOT, "registries", "learning");
-export const COMMAND_TEMPLATES_DIR = path.join(TEMPLATES_ROOT, "commands");
 export const STACK_TEMPLATES_DIR = path.join(TEMPLATES_ROOT, "stack");
 export const CAPABILITIES_FILE = path.join(STACK_TEMPLATES_DIR, "capabilities.json");
 export const BUNDLED_INDEX_FILE = path.join(PACKAGE_ROOT, "skills", "index.json");

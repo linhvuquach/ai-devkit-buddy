@@ -117,10 +117,7 @@ describe("rebuildIndex", () => {
     await fs.writeJson(path.join(sandbox.project, ".ai-devkit-buddy.json"), { environments: ["claude"], skills: [] });
 
     const index = await rebuildIndex(sandbox.project, output);
-    expect([...new Set(index.skills.map((skill) => skill.registry))]).toEqual([
-      "linhvuquach/ai-devkit-buddy",
-      "linhvuquach/ai-devkit-buddy-learning",
-    ]);
+    expect([...new Set(index.skills.map((skill) => skill.registry))]).toEqual(["linhvuquach/ai-devkit-buddy-learning"]);
     expect(index.meta.registryHeads).toEqual({});
   });
 });

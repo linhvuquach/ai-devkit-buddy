@@ -3,7 +3,9 @@ import path from "path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILTIN_SKILL_REGISTRY, LEARNING_SKILL_REGISTRY, MOVED_TO_LEARNING } from "../../constants";
 import { createSandbox, writeSkill, type Sandbox } from "../../test-helpers";
+import { installFromConfig } from "../install/install.service";
 import { addSkills } from "./installer/installer.service";
+import { registryCacheDir } from "./registry/registry-source";
 import { discoverRegistrySkills, resolveContainedSkill } from "./registry/registry-discovery";
 import { getBuiltinSkills, getLearningSkills } from "./skill-builtins";
 
@@ -26,18 +28,40 @@ describe("learning registry split", () => {
     const file = path.join(sandbox.project, ".ai-devkit-buddy.json");
     await fs.writeJson(file, {
       environments: ["claude"],
-      skills: [{ registry: BUILTIN_SKILL_REGISTRY, name: "ts-code-kata", mode: "copy" }],
+      skills: [{ registry: BUILTIN_SKILL_REGISTRY, name: "tech-interviewer", mode: "copy" }],
     });
 
-    const results = await addSkills(BUILTIN_SKILL_REGISTRY, ["ts-code-kata", "repo-onboarding"], {
+    const results = await addSkills(BUILTIN_SKILL_REGISTRY, ["tech-interviewer"], {
       projectDir: sandbox.project,
     });
 
-    expect(results.map((r) => r.registry).sort()).toEqual([BUILTIN_SKILL_REGISTRY, LEARNING_SKILL_REGISTRY]);
+    expect(results.map((r) => r.registry)).toEqual([LEARNING_SKILL_REGISTRY]);
     const config = await fs.readJson(file);
-    expect(config.skills.filter((s: { name: string }) => s.name === "ts-code-kata")).toEqual([
-      { registry: LEARNING_SKILL_REGISTRY, name: "ts-code-kata", mode: "copy" },
+    expect(config.skills.filter((s: { name: string }) => s.name === "tech-interviewer")).toEqual([
+      { registry: LEARNING_SKILL_REGISTRY, name: "tech-interviewer", mode: "copy" },
     ]);
+  });
+});
+
+describe("retired skills", () => {
+  it("drops the record and our dead link, keeps a real folder, and still installs the rest", async () => {
+    const file = path.join(sandbox.project, ".ai-devkit-buddy.json");
+    const link = path.join(sandbox.project, ".claude/skills/repo-onboarding");
+    const copy = path.join(sandbox.project, ".claude/skills/pstack-ai-devkit");
+    await fs.ensureDir(path.dirname(link));
+    await fs.symlink(path.join(registryCacheDir(BUILTIN_SKILL_REGISTRY), "skills/repo-onboarding"), link, "dir");
+    await fs.outputFile(path.join(copy, "SKILL.md"), "mine");
+    await fs.writeJson(file, {
+      environments: ["claude"],
+      skills: ["repo-onboarding", "pstack-ai-devkit", "tech-interviewer"].map((name) => ({ registry: BUILTIN_SKILL_REGISTRY, name })),
+    });
+
+    expect((await installFromConfig({ projectDir: sandbox.project })).failures).toEqual([]);
+
+    expect(await fs.lstat(link).catch(() => null)).toBeNull();
+    expect(await fs.pathExists(path.join(copy, "SKILL.md"))).toBe(true);
+    expect((await fs.readJson(file)).skills).toEqual([{ registry: LEARNING_SKILL_REGISTRY, name: "tech-interviewer" }]);
+    expect(await fs.pathExists(path.join(sandbox.project, ".claude/skills/tech-interviewer/SKILL.md"))).toBe(true);
   });
 });
 

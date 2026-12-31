@@ -11,6 +11,7 @@ import {
   STACK_RULE_FILE_CURSOR,
   type HarnessId,
 } from "../stack/types";
+import { listPresets } from "../preset/preset.service";
 import { runChecks } from "./checks";
 import type { DoctorReport, Finding } from "./doctor.types";
 import { scanInstalledSkills } from "./scan";
@@ -46,7 +47,12 @@ export async function runDoctor(projectDir: string, options: DoctorOptions = {})
     findings = [{ level: "info", code: "DR000", message: "No project config, nothing to check." }];
   } else {
     const skills = await scanInstalledSkills(config, projectDir, Boolean(options.global));
-    findings = runChecks({ skills, hasPolicyRule: await hasPolicyRule(projectDir), config });
+    const presetSkills = new Set(
+      (await listPresets()).flatMap((preset) =>
+        preset.skills.filter((group) => !group.manualOnly).flatMap((group) => group.names.map((name) => `${group.registry}/${name}`))
+      )
+    );
+    findings = runChecks({ skills, hasPolicyRule: await hasPolicyRule(projectDir), config, presetSkills });
   }
 
   const report: DoctorReport = { findings };

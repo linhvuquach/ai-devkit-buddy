@@ -1,9 +1,10 @@
-import { CLI_NAME } from "../../constants";
+import { BUILTIN_SKILL_REGISTRY, CLI_NAME, LEARNING_SKILL_REGISTRY, RETIRED_SKILLS } from "../../constants";
 import { readProjectConfig } from "../../lib/config";
 import type { RegistrySource } from "../../types";
 import { ConfigNotFoundError, NotFoundError } from "../../util/errors";
 import { remoteHead } from "../../util/git";
 import { resolveContainedSkill } from "../skill/registry/registry-discovery";
+import { relinkToPin } from "../skill/installer/installer.service";
 import { preparePinnedRegistry } from "../skill/registry/registry-source";
 import { fetchMergedRegistry } from "../skill/registry/registry.service";
 import { hashSkillDir } from "./integrity";
@@ -58,6 +59,8 @@ export async function lockProject(projectDir: string, { update = false } = {}): 
     const registry = effectiveRegistry(skill.registry, skill.name);
     const key = `${registry}/${skill.name}`;
     if (entries.has(key)) continue;
+    const retired = RETIRED_SKILLS.includes(skill.name) && [BUILTIN_SKILL_REGISTRY, LEARNING_SKILL_REGISTRY].includes(registry);
+    if (retired) continue; // `install` removes it
     const source = registries[registry];
     if (!source) {
       throw new NotFoundError(
@@ -80,5 +83,10 @@ export async function lockProject(projectDir: string, { update = false } = {}): 
     version: LOCK_VERSION,
     skills: [...entries.values()].sort((a, b) => (id(a) < id(b) ? -1 : 1)),
   });
+  // Without this the links keep following the shared cache until the next `install`.
+  for (const entry of entries.values()) {
+    const source = registries[entry.registry];
+    if (source.kind === "git") await relinkToPin(projectDir, config.environments, entry, source.url);
+  }
   return report;
 }

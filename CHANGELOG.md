@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gate` command and `stack init --gates`: run project checks and fail on weakened tests or lint rules.
 - Registries may group skills one level deep (`skills/<category>/<name>`); `mattpocock/skills` added to the official list.
 - CI workflow and `eval-skills` checks.
-- **Changed:** the learning skills (`gamify-prototype`, `pattern-match-algorithm`, `tech-interviewer`, `technical-topic-explorer`, `ts-code-kata`) moved to `linhvuquach/ai-devkit-buddy-learning`. `init --built-in` no longer installs them; existing references are redirected.
+- **Changed:** `gamify-prototype`, `goal-review-coach`, `pattern-match-algorithm`, `tech-interviewer` and `technical-topic-explorer` moved to `linhvuquach/ai-devkit-buddy-learning`; existing references are redirected.
+- **Removed:** the `pstack-ai-devkit`, `repo-onboarding` and `ts-code-kata` skills and the `compact` command. There are no built-in skills or commands left, so `init --built-in` installs nothing; use `preset apply`. `install` drops the records and links of removed skills.
 - `doctor` command: lints installed skills for router, TDD, shadowing and description-size collisions, and with `--harness` reports which pstack playbooks Claude Code or Cursor support.
 - `stack init` command: writes an always-on rule, the `stack-policy` skill, one adapter per environment and the pstack capability map into a project.
 - `skill add --manual-only`: installs a copy with `disable-model-invocation: true`, recorded in the project config and replayed by `install`.

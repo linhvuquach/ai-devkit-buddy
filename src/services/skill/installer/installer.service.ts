@@ -6,6 +6,7 @@ import {
   LEARNING_SKILL_REGISTRY,
   LOCK_FILE,
   MOVED_TO_LEARNING,
+  RETIRED_SKILLS,
   skillCacheDir,
 } from "../../../constants";
 import {
@@ -32,7 +33,7 @@ import { ui } from "../../../util/terminal-ui";
 import { hashSkillDir } from "../../lock/integrity";
 import type { LockEntry } from "../../lock/lockfile";
 import { discoverRegistrySkills, resolveContainedSkill } from "../registry/registry-discovery";
-import { preparePinnedRegistry, prepareRegistry, registryCacheDir } from "../registry/registry-source";
+import { pinnedCacheDir, preparePinnedRegistry, prepareRegistry, registryCacheDir } from "../registry/registry-source";
 import { fetchMergedRegistry } from "../registry/registry.service";
 import { isValidSkillName, validateRegistryId, validateSkillName } from "../skill-validation";
 import { patchManualOnly } from "./manual-only";
@@ -187,11 +188,41 @@ async function installOne(
   return "copied";
 }
 
+/** Retired skills: forget the record and remove the link this tool made. Real folders are the user's. */
+async function retireSkills(names: readonly string[], options: AddSkillsOptions): Promise<void> {
+  const ours = [BUILTIN_SKILL_REGISTRY, LEARNING_SKILL_REGISTRY].map(registryCacheDir);
+  const environments = await resolveEnvironments(options);
+  for (const root of skillRoots(environments, options)) {
+    for (const name of names) {
+      const target = path.join(root, name);
+      const stat = await lstatOrNull(target);
+      if (!stat) continue;
+      const linkTarget = stat.isSymbolicLink() ? path.resolve(root, await fs.readlink(target)) : null;
+      if (linkTarget && ours.some((dir) => isInside(dir, linkTarget))) await fs.unlink(target);
+      else ui.warn(`${target} was left in place; delete it if you no longer want it.`);
+    }
+  }
+  const config = options.global ? null : await readProjectConfig(options.projectDir);
+  if (!config) return;
+  const skills = config.skills.filter(
+    (s) => !(names.includes(s.name) && (s.registry === BUILTIN_SKILL_REGISTRY || s.registry === LEARNING_SKILL_REGISTRY))
+  );
+  await writeProjectConfig(options.projectDir, { ...config, skills });
+}
+
 export async function addSkills(
   registryId: string,
-  names: readonly string[],
+  requested: readonly string[],
   options: AddSkillsOptions
 ): Promise<SkillInstallResult[]> {
+  const bundled = registryId === BUILTIN_SKILL_REGISTRY || registryId === LEARNING_SKILL_REGISTRY;
+  const retired = bundled ? requested.filter((name) => RETIRED_SKILLS.includes(name)) : [];
+  if (retired.length) {
+    ui.warn(`${retired.join(", ")} no longer ships with ${CLI_NAME}; removing it from this project.`);
+    await retireSkills(retired, options);
+  }
+  const names = requested.filter((name) => !retired.includes(name));
+  if (!names.length) return [];
   const moved = registryId === BUILTIN_SKILL_REGISTRY ? names.filter((name) => MOVED_TO_LEARNING.includes(name)) : [];
   if (!moved.length) return addFromRegistry(registryId, names, options);
   ui.warn(`${moved.join(", ")} moved to ${LEARNING_SKILL_REGISTRY}; installing from there.`);
@@ -200,6 +231,36 @@ export async function addSkills(
   results.push(...(await addFromRegistry(LEARNING_SKILL_REGISTRY, moved, options)));
   if (!options.global) await dropMovedRecords(options.projectDir, moved);
   return results;
+}
+
+/**
+ * Points this tool's links for a skill at its pinned commit. Only links into that registry's own
+ * cache are moved; copies and the user's folders are left alone.
+ */
+export async function relinkToPin(
+  projectDir: string,
+  environments: EnvironmentCode[],
+  { registry, name, commit }: LockEntry,
+  url: string
+): Promise<number> {
+  if (!commit) return 0;
+  const [org, repo] = registry.split("/");
+  const pins = path.join(skillCacheDir(), ".pins");
+  const pinned = pinnedCacheDir(registry, commit);
+  let moved = 0;
+  for (const root of skillRoots(environments, { projectDir })) {
+    const target = path.join(root, name);
+    if (!(await lstatOrNull(target))?.isSymbolicLink()) continue;
+    const linkTarget = path.resolve(root, await fs.readlink(target));
+    const inPins = isInside(pins, linkTarget) && path.relative(pins, linkTarget).split(path.sep).slice(1, 3).join("/") === `${org}/${repo}`;
+    if (!inPins && !isInside(registryCacheDir(registry), linkTarget)) continue;
+    const contained = await resolveContainedSkill(await preparePinnedRegistry(registry, url, commit), name);
+    if (!contained || isInside(pinned, linkTarget)) continue;
+    await fs.unlink(target);
+    await fs.symlink(contained.dir, target, "dir");
+    moved++;
+  }
+  return moved;
 }
 
 /** Carries settings from each old built-in record to the learning one, so a skill is listed once. */

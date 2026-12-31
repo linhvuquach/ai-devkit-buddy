@@ -17,6 +17,7 @@
         "dev-simplify",
         "dev-commit",
         "dev-retro",
+        "session-compact",
         "task",
         "verify",
         "tdd",

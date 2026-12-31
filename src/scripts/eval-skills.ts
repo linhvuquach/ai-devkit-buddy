@@ -31,11 +31,8 @@ export type SkillPair = readonly [string, string];
  */
 export const SIMILARITY_THRESHOLD = 0.15;
 
-/**
- * Pairs that overlap by design and skip the similarity check only. `stack init` installs stack-policy as the
- * replacement for pstack-ai-devkit, so both describe the same routing job.
- */
-export const INTENTIONAL_OVERLAPS: readonly SkillPair[] = [["pstack-ai-devkit", "stack-policy"]];
+/** Pairs that overlap by design and skip the similarity check only. None at present. */
+export const INTENTIONAL_OVERLAPS: readonly SkillPair[] = [];
 
 /** Function words and the "Use when the user says ..." boilerplate that nearly every description shares. */
 const STOPWORDS = new Set(

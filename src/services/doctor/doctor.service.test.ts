@@ -148,6 +148,19 @@ describe("checks", () => {
     expect(await codes()).not.toContain("DR005");
   });
 
+  it("DR005 skips what a preset leaves model-invocable, from that preset's registry only", async () => {
+    const record = (registry: string) =>
+      fs.writeJson(path.join(sb.project, ".ai-devkit-buddy.json"), {
+        environments: ["claude"],
+        skills: [{ registry, name: "tdd" }],
+      });
+    await install(["dev-lifecycle", "poteto-mode", "tdd"]);
+    await record("codeaholicguy/ai-devkit");
+    expect((await runDoctor(sb.project)).findings.find((f) => f.code === "DR005")?.skills).toBeUndefined();
+    await record("someone/else");
+    expect((await runDoctor(sb.project)).findings.find((f) => f.code === "DR005")?.skills).toEqual(["tdd"]);
+  });
+
   it("DR006 flags both policies", async () => {
     await install(["stack-policy"]);
     expect(await codes()).not.toContain("DR006");

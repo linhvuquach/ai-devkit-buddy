@@ -95,15 +95,8 @@ describe("bundled skills", () => {
   it("covers both registries and stack-policy, and passes", async () => {
     const skills = await loadBundledSkills();
     expect(skills.map((s) => s.name)).toEqual(
-      expect.arrayContaining(["pstack-ai-devkit", "ts-code-kata", "stack-policy"])
+      expect.arrayContaining(["goal-review-coach", "tech-interviewer", "stack-policy"])
     );
     expect(evaluateSkills(skills)).toEqual([]);
-  });
-
-  it("needs the intentional-overlap exemption", async () => {
-    const skills = await loadBundledSkills();
-    expect(evaluateSkills(skills, [])).toEqual([expect.stringContaining("descriptions are too similar")]);
-    const [first] = rankPairs(skills);
-    expect([first.a, first.b].sort()).toEqual([...INTENTIONAL_OVERLAPS[0]].sort());
   });
 });

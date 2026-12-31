@@ -18,12 +18,12 @@ export function createProgram(projectDir: string = process.cwd()): Command {
 
   program
     .command("init")
-    .description(`Pick environments, write ${CONFIG_FILE} and install built-in skills`)
+    .description(`Pick environments and write ${CONFIG_FILE}`)
     .option("-e, --environment <envs>", "comma-separated environments: claude, cursor, codex (legacy: both)")
-    .option("--built-in", "install every built-in skill and command template without prompting")
+    .option("--built-in", "deprecated: there are no built-in skills any more")
     .option("-a, --all", "alias for --built-in")
     .option("-y, --yes", "never prompt (requires --environment)")
-    .option("--overwrite", "replace existing command templates")
+    .option("--overwrite", "deprecated: has no effect")
     .action(
       withErrorHandler(async (flags: { environment?: string; builtIn?: boolean; all?: boolean; yes?: boolean; overwrite?: boolean }) => {
         await init({ ...flags, builtIn: flags.builtIn || flags.all }, projectDir);

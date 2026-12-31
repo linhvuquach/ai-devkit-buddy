@@ -70,13 +70,6 @@ export function renderInstallReport(report: InstallReport): void {
   }
 }
 
-export function renderCommandCopies(copies: readonly { name: string; target: string; copied: boolean }[]): void {
-  for (const { name, target, copied } of copies) {
-    const action = copied ? pc.green("copied".padEnd(9)) : pc.dim("skipped".padEnd(9));
-    ui.info(`${action} command ${name} ${pc.dim("->")} ${displayPath(target)}`);
-  }
-}
-
 export function renderProjectSkills(skills: readonly InstalledSkill[]): void {
   if (!skills.length) {
     ui.warn("No skills installed in this project.");

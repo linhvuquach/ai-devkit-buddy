@@ -5,12 +5,12 @@
 [![npm version](https://img.shields.io/npm/v/ai-devkit-buddy.svg)](https://www.npmjs.com/package/ai-devkit-buddy)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
 
-**AI-DevKit Buddy** is a CLI tool designed to help teams maintain consistent AI agent instructions across their projects. It ships a set of built-in skills and command templates, installs skills from any git or local registry, and records what you installed in `.ai-devkit-buddy.json` so a teammate can reproduce it with one command.
+**AI-DevKit Buddy** is a CLI tool designed to help teams maintain consistent AI agent instructions across their projects. It ships curated presets and a few learning skills, installs skills from any git or local registry, and records what you installed in `.ai-devkit-buddy.json` so a teammate can reproduce it with one command.
 
 ## Features
 
 - **Multi-Agent Support**: Installs skills for **Claude Code** (`.claude/skills`), **Cursor** (`.cursor/skills`) and **OpenAI Codex** (`.agents/skills`).
-- **Registries**: A registry is any git repo or local folder with `skills/<name>/SKILL.md`. The built-ins are two of them: core skills (`linhvuquach/ai-devkit-buddy`) and optional learning skills (`linhvuquach/ai-devkit-buddy-learning`, in `registries/learning`).
+- **Registries**: A registry is any git repo or local folder with `skills/<name>/SKILL.md`. This package bundles one: the learning skills (`linhvuquach/ai-devkit-buddy-learning`, in `registries/learning`).
 - **Symlink by default**: Skills link into a shared cache (`~/.ai-devkit-buddy/skills-cache`), so one `skill update` refreshes every project. Use `--mode copy` for a local copy.
 - **Search**: `skill find` searches an index of every registry you use.
 - **Reproducible**: `.ai-devkit-buddy.json` lists environments, skills and extra registries; `install` replays it.
@@ -32,22 +32,21 @@ npm install -g ai-devkit-buddy
 ### Set up a project
 
 ```bash
-# Interactive: pick agents, then built-in skills and commands
+# Interactive: pick agents
 npx ai-devkit-buddy init
 
-# Non-interactive: every built-in skill and command for Claude Code and Cursor
-npx ai-devkit-buddy init -e claude,cursor --yes --built-in
+# Non-interactive, then install a curated set
+npx ai-devkit-buddy init -e claude,cursor --yes
+npx ai-devkit-buddy preset apply lifecycle-core --stack
 
 # Reproduce a teammate's setup from .ai-devkit-buddy.json
 npx ai-devkit-buddy install
 ```
 
-| `init` flag              | Description                                                             |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `-e, --environment`      | Comma-separated agents: `claude`, `cursor`, `codex` (`both` still works). |
-| `--built-in`, `-a, --all` | Install every built-in skill and command template without prompting.   |
-| `-y, --yes`              | Never prompt. Needs `-e`; installs nothing extra unless `--built-in`.   |
-| `--overwrite`            | Replace existing command templates.                                     |
+| `init` flag         | Description                                                               |
+| ------------------- | ------------------------------------------------------------------------- |
+| `-e, --environment` | Comma-separated agents: `claude`, `cursor`, `codex` (`both` still works). |
+| `-y, --yes`         | Never prompt. Needs `-e`.                                                 |
 
 `install [-c <config>] [--overwrite]` applies a config file (default `.ai-devkit-buddy.json`) and exits non-zero on any failure or conflict.
 
@@ -57,7 +56,6 @@ npx ai-devkit-buddy install
 npx ai-devkit-buddy skill find interview            # search all registries
 npx ai-devkit-buddy skill add anthropics/skills pdf # install one skill
 npx ai-devkit-buddy skill add anthropics/skills     # pick interactively
-npx ai-devkit-buddy skill add --built-in            # every built-in skill
 npx ai-devkit-buddy skill list                      # what this project has
 npx ai-devkit-buddy skill list anthropics/skills    # what a registry offers
 npx ai-devkit-buddy skill remove pdf
@@ -119,7 +117,7 @@ npx ai-devkit-buddy lock --update                         # move the pins to the
 
 A preset is a curated list of skills. Applying it records ordinary skill entries in `.ai-devkit-buddy.json`, so you can remove or change any of them afterwards. `lifecycle-core` combines the AI DevKit lifecycle with alignment skills from mattpocock/skills and on-demand reviews from addyosmani/agent-skills.
 
-`lock` writes `.ai-devkit-buddy.lock.json` with the commit and content hash of each skill; commit it. `install` then reproduces exactly that, and fails a skill whose content differs. Locking is opt-in: without the file, `install` behaves as before. Two limits: `install` leaves a copied or manual-only skill as it is, so after `lock --update` run `install --overwrite` to replace the ones that differ; and after upgrading this package, run `lock --update` if a built-in skill changed.
+`lock` writes `.ai-devkit-buddy.lock.json` with the commit and content hash of each skill; commit it. `install` then reproduces exactly that, and fails a skill whose content differs. Locking is opt-in: without the file, `install` behaves as before. Two limits: `install` leaves a copied or manual-only skill as it is, so after `lock --update` run `install --overwrite` to replace the ones that differ; and after upgrading this package, run `lock --update` if a bundled skill changed. `lock` also repoints this tool's links to the pinned copies.
 
 ### Quality gate
 
@@ -137,12 +135,10 @@ Run `npm run validate-skills [registry-root]` to lint a registry (default `src/t
 
 ## Generated Structure
 
-Core skills come from `src/templates/skills/<name>/` and learning skills from `registries/learning/skills/<name>/` (each with a `SKILL.md`) and command templates from `src/templates/commands/*.md`. New templates are picked up automatically; there is no list to maintain.
+Skills come from `registries/learning/skills/<name>/` (each with a `SKILL.md`), presets from `src/templates/presets/*.json` and the stack files from `src/templates/stack/`.
 
 ```
 .claude/  (or .cursor/)
-  ├── commands/
-  │   └── compact.md
   └── skills/
       └── <skill-name> -> ~/.ai-devkit-buddy/skills-cache/<org>/<repo>/skills/<skill-name>
 .agents/skills/<skill-name>   (Codex)
@@ -150,35 +146,23 @@ Core skills come from `src/templates/skills/<name>/` and learning skills from `r
 
 ## Available Templates
 
-**Commands**
-
-| Name    | Description                                                               |
-| ------- | ------------------------------------------------------------------------- |
-| compact | Summarize the conversation so work can continue in a smaller context window. |
-
-**Skills**
-
-| Name                     | Description                                                             |
-| ------------------------ | ----------------------------------------------------------------------- |
-| goal-review-coach        | Review, score and coach improvements to an individual work goal.        |
-| repo-onboarding          | Scan a repo and write a full onboarding document.                       |
-| pstack-ai-devkit         | Pick one owner when pstack and AI DevKit overlap.                       |
-
-**Learning skills** (not installed by `--built-in`)
+**Learning skills**
 
 ```bash
-npx ai-devkit-buddy skill add linhvuquach/ai-devkit-buddy-learning ts-code-kata
+npx ai-devkit-buddy skill add linhvuquach/ai-devkit-buddy-learning tech-interviewer
 ```
-
-Projects that still list one of these under `linhvuquach/ai-devkit-buddy` are redirected on the next install.
 
 | Name                     | Description                                                             |
 | ------------------------ | ----------------------------------------------------------------------- |
 | gamify-prototype         | Build gamified interactive HTML design prototypes.                      |
+| goal-review-coach        | Review, score and coach improvements to an individual work goal.        |
 | pattern-match-algorithm  | Map a coding problem to 1–2 likely algorithm patterns.                  |
 | tech-interviewer         | Run a mock interview or generate questions (frontend, C#/.NET, database). |
 | technical-topic-explorer | Feynman-style explainer grounded in cited production case studies.      |
-| ts-code-kata             | Practice TypeScript code katas with strict TDD.                         |
+
+Projects that still list one of these under `linhvuquach/ai-devkit-buddy` are redirected on the next install.
+
+**Removed:** `pstack-ai-devkit` (replaced by `stack init`), `repo-onboarding`, `ts-code-kata` and the `compact` command. `install` drops the records and links of removed skills. Copies and command files already in your project are yours to delete.
 
 ## License
 
