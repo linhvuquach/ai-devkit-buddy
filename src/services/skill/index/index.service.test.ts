@@ -60,7 +60,7 @@ const namesIn = (skills: SkillEntry[], registry: string) =>
 describe("findSkills", () => {
   it("finds tech-interviewer first from the built-ins alone", async () => {
     const [first] = await findSkills(sandbox.project, "interview");
-    expect([first.registry, first.name]).toEqual(["linhvuquach/ai-devkit-buddy", "tech-interviewer"]);
+    expect([first.registry, first.name]).toEqual(["linhvuquach/ai-devkit-buddy-learning", "tech-interviewer"]);
   });
 
   it("re-scans only local registries while the index is fresh, everything once it is stale", async () => {
@@ -117,7 +117,7 @@ describe("rebuildIndex", () => {
     await fs.writeJson(path.join(sandbox.project, ".ai-devkit-buddy.json"), { environments: ["claude"], skills: [] });
 
     const index = await rebuildIndex(sandbox.project, output);
-    expect([...new Set(index.skills.map((skill) => skill.registry))]).toEqual(["linhvuquach/ai-devkit-buddy"]);
+    expect([...new Set(index.skills.map((skill) => skill.registry))]).toEqual(["linhvuquach/ai-devkit-buddy-learning"]);
     expect(index.meta.registryHeads).toEqual({});
   });
 });

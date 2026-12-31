@@ -7,6 +7,7 @@ on:
     paths:
       - 'skills/registry.json'
       - 'src/templates/skills/**'
+      - 'registries/**'
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:

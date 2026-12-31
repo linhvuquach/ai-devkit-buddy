@@ -1,5 +1,5 @@
 import path from "path";
-import { CLI_NAME } from "../../constants";
+import { CLI_NAME, LOCK_FILE } from "../../constants";
 import {
   addEnvironments,
   emptyProjectConfig,
@@ -11,6 +11,8 @@ import {
 } from "../../lib/config";
 import type { SkillInstallMode, SkillInstallResult } from "../../types";
 import { ConfigNotFoundError, ValidationError, errorMessage } from "../../util/errors";
+import { ui } from "../../util/terminal-ui";
+import { findLockEntry, readLockfile, type LockEntry } from "../lock/lockfile";
 import { addSkills } from "../skill/installer/installer.service";
 
 export interface InstallFailure {
@@ -42,6 +44,9 @@ export async function installFromConfig({
     throw new ValidationError(`${file} lists no environments. Run: ${CLI_NAME} init -e <env>`);
   }
 
+  // Read before writing anything, so an invalid lockfile changes nothing.
+  const lock = await readLockfile(projectDir);
+
   if (file !== projectFile) {
     let config = addEnvironments((await readProjectConfig(projectDir)) ?? emptyProjectConfig(), desired.environments);
     config = { ...config, registries: { ...config.registries, ...desired.registries } };
@@ -49,21 +54,33 @@ export async function installFromConfig({
     await writeProjectConfig(projectDir, config);
   }
 
-  const groups = new Map<string, { registry: string; mode?: SkillInstallMode; manualOnly?: boolean; names: string[] }>();
+  const groups = new Map<
+    string,
+    { registry: string; mode?: SkillInstallMode; manualOnly?: boolean; names: string[]; pin?: LockEntry }
+  >();
+  const unlocked: string[] = [];
   for (const skill of desired.skills) {
-    const key = `${skill.registry}\0${skill.mode ?? ""}\0${skill.manualOnly ? "manual" : ""}`;
+    const pin = lock ? findLockEntry(lock, skill.registry, skill.name) : undefined;
+    if (lock && !pin) unlocked.push(`${skill.registry}/${skill.name}`);
+    // Locked skills get a group each, so one failing its check does not block the others.
+    const key = `${skill.registry}\0${skill.mode ?? ""}\0${skill.manualOnly ? "manual" : ""}\0${pin ? skill.name : ""}`;
     const group = groups.get(key) ?? {
       registry: skill.registry,
       mode: skill.mode,
       ...(skill.manualOnly ? { manualOnly: true } : {}),
       names: [],
+      ...(pin ? { pin } : {}),
     };
     group.names.push(skill.name);
     groups.set(key, group);
   }
 
+  if (unlocked.length) {
+    ui.warn(`Not in ${LOCK_FILE}, installing the latest: ${unlocked.join(", ")}. Run: ${CLI_NAME} lock`);
+  }
+
   const report: InstallReport = { results: [], failures: [] };
-  for (const { registry, mode, manualOnly, names } of groups.values()) {
+  for (const { registry, mode, manualOnly, names, pin } of groups.values()) {
     try {
       report.results.push(
         ...(await addSkills(registry, names, {
@@ -72,6 +89,7 @@ export async function installFromConfig({
           mode,
           manualOnly,
           overwrite,
+          ...(pin ? { pins: new Map([[pin.name, pin]]) } : {}),
         }))
       );
     } catch (error) {

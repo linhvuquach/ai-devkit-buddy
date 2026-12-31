@@ -3,8 +3,9 @@ import path from "path";
 import { STACK_TEMPLATES_DIR } from "../../constants";
 import type { EnvironmentCode } from "../../types";
 import { getSkillPath } from "../../util/env";
-import { ValidationError } from "../../util/errors";
+import { errorMessage, ValidationError } from "../../util/errors";
 import { isInside, lstatOrNull } from "../../util/fs";
+import { CONSTRAINTS_FILE, GATE_FILE } from "../gate/paths";
 import {
   HARNESS_ENVIRONMENT,
   STACK_BLOCK_END,
@@ -17,7 +18,7 @@ import {
 } from "./types";
 
 export type StackAction = "created" | "updated" | "unchanged";
-export type StackItemKind = "adapter" | "rule" | "skill" | "capabilities";
+export type StackItemKind = "adapter" | "rule" | "skill" | "capabilities" | "constraints" | "gate";
 
 export interface StackItem {
   /** "all" for files shared by every harness. */
@@ -34,6 +35,8 @@ export interface StackInitOptions {
   dryRun?: boolean;
   /** Defaults to STACK_TEMPLATES_DIR. */
   templatesDir?: string;
+  /** Also write CONSTRAINTS.md and the gate config, never over existing ones. */
+  gates?: boolean;
 }
 
 export interface StackInitReport {
@@ -61,7 +64,7 @@ function rel(projectDir: string, file: string): string {
  * (CLAUDE.md -> AGENTS.md) instead of replacing it. Without it the last name is kept,
  * so a symlinked folder is replaced by a real copy and its target is never touched.
  */
-async function resolveWithin(projectDir: string, file: string, followFinal: boolean): Promise<string> {
+export async function resolveWithin(projectDir: string, file: string, followFinal: boolean): Promise<string> {
   const root = await fs.realpath(projectDir);
   const missing: string[] = followFinal ? [] : [path.basename(file)];
   let current = followFinal ? file : path.dirname(file);
@@ -164,6 +167,33 @@ async function copyDirIfChanged(
   return existed ? "updated" : "created";
 }
 
+/** Writes a file the user owns from then on: an existing entry of any kind is left alone. */
+async function createIfMissing(projectDir: string, file: string, content: string, dryRun: boolean): Promise<StackAction> {
+  const target = await resolveWithin(projectDir, file, false);
+  if (await lstatOrNull(target)) return "unchanged";
+  if (!dryRun) await fs.outputFile(target, content, { flag: "wx" });
+  return "created";
+}
+
+const GATE_SCRIPTS = ["typecheck", "lint", "test"];
+
+/** gate.json prefilled from the package.json scripts that exist. */
+async function buildGateConfig(projectDir: string): Promise<string> {
+  const raw = await readOrNull(projectDir, path.join(projectDir, "package.json"));
+  let scripts: Record<string, unknown> = {};
+  try {
+    scripts = (raw === null ? {} : JSON.parse(raw).scripts) ?? {};
+  } catch (error) {
+    throw new ValidationError(`Cannot read package.json: ${errorMessage(error)}`);
+  }
+  const checks = GATE_SCRIPTS.filter((name) => {
+    const script = scripts[name];
+    // npm's placeholder test script always fails.
+    return typeof script === "string" && !script.includes("no test specified");
+  }).map((name) => ({ name, command: `npm run ${name}` }));
+  return `${JSON.stringify({ checks }, null, 2)}\n`;
+}
+
 const ENV_OF = (harness: HarnessId): EnvironmentCode => HARNESS_ENVIRONMENT[harness];
 
 export async function stackInitProject(options: StackInitOptions): Promise<StackInitReport> {
@@ -173,6 +203,13 @@ export async function stackInitProject(options: StackInitOptions): Promise<Stack
   const ruleBody = await fs.readFile(path.join(templates, "rule.md"), "utf8");
   const policyDir = path.join(templates, "policy");
   const items: StackItem[] = [];
+  // Read up front so a bad package.json fails before anything is written.
+  const gateFiles: [StackItemKind, string, string][] = options.gates
+    ? [
+        ["constraints", CONSTRAINTS_FILE, await fs.readFile(path.join(templates, CONSTRAINTS_FILE), "utf8")],
+        ["gate", GATE_FILE, await buildGateConfig(projectDir)],
+      ]
+    : [];
 
   const capabilitiesTarget = path.join(projectDir, STACK_PROJECT_DIR, "capabilities.json");
   const capabilities = await fs.readFile(path.join(templates, "capabilities.json"), "utf8");
@@ -203,6 +240,10 @@ export async function stackInitProject(options: StackInitOptions): Promise<Stack
 
     const skillTarget = path.join(getSkillPath(ENV_OF(harness), projectDir), STACK_POLICY_SKILL);
     record("skill", skillTarget, await copyDirIfChanged(projectDir, policyDir, skillTarget, dryRun));
+  }
+  for (const [kind, file, content] of gateFiles) {
+    const action = await createIfMissing(projectDir, path.join(projectDir, file), content, dryRun);
+    items.push({ harness: "all", kind, path: file, action });
   }
   return { dryRun, items };
 }

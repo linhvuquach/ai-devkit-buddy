@@ -2,6 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import { pathToFileURL } from "url";
 import { beforeEach, describe, expect, it } from "vitest";
+import { BUILTIN_SKILL_REGISTRY, LEARNING_ROOT, LEARNING_SKILL_REGISTRY } from "../../../constants";
 import { commitSkill, createGitRegistry, createSandbox, type Sandbox } from "../../../test-helpers";
 import { discoverRegistrySkills } from "./registry-discovery";
 import { parseRegistrySource, prepareRegistry } from "./registry-source";
@@ -47,6 +48,20 @@ describe("parseRegistrySource", () => {
 });
 
 describe("prepareRegistry", () => {
+  it("prepares both bundled registries at once without colliding", async () => {
+    const builtin = path.join(sandbox.root, "builtin");
+    await fs.ensureDir(path.join(builtin, "skills"));
+    const source = (dir: string) => ({ kind: "bundled" as const, path: dir });
+
+    for (let round = 0; round < 20; round++) {
+      const [, learning] = await Promise.all([
+        prepareRegistry(BUILTIN_SKILL_REGISTRY, source(builtin)),
+        prepareRegistry(LEARNING_SKILL_REGISTRY, source(LEARNING_ROOT)),
+      ]);
+      expect((await discoverRegistrySkills(learning)).map((skill) => skill.name)).toContain("gamify-prototype");
+    }
+  });
+
   it("clones a git registry into the cache, then pulls a new commit", async () => {
     const origin = await createGitRegistry(path.join(sandbox.root, "origin"), ["first"]);
     const source = { kind: "git" as const, url: pathToFileURL(origin).href };

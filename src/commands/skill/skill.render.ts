@@ -59,7 +59,7 @@ export function renderInstallResults(results: readonly SkillInstallResult[]): vo
   }
   const conflicts = results.filter((result) => result.action === "conflict");
   if (conflicts.length) {
-    ui.warn(`${conflicts.length} conflict(s): an existing symlink blocks a copy install. Re-run with --overwrite.`);
+    ui.warn(`${conflicts.length} conflict(s): see any warnings above. install --overwrite replaces them.`);
   }
 }
 
@@ -67,13 +67,6 @@ export function renderInstallReport(report: InstallReport): void {
   renderInstallResults(report.results);
   for (const { registry, names, error } of report.failures) {
     ui.error(`failed    ${registry}: ${names.join(", ")}: ${error}`);
-  }
-}
-
-export function renderCommandCopies(copies: readonly { name: string; target: string; copied: boolean }[]): void {
-  for (const { name, target, copied } of copies) {
-    const action = copied ? pc.green("copied".padEnd(9)) : pc.dim("skipped".padEnd(9));
-    ui.info(`${action} command ${name} ${pc.dim("->")} ${displayPath(target)}`);
   }
 }
 

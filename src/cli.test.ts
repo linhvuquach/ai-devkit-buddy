@@ -2,7 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProgram } from "./cli";
-import { COMMAND_TEMPLATES_DIR, TEMPLATES_ROOT } from "./constants";
+import { LEARNING_ROOT } from "./constants";
 import { createSandbox, writeSkill, type Sandbox } from "./test-helpers";
 
 let sandbox: Sandbox;
@@ -33,33 +33,29 @@ async function linksUnder(projectDir: string, skillDir: string): Promise<Record<
 }
 
 describe("cli end to end", () => {
-  it("init --built-in, list, then install reproduces the same links in a fresh clone", async () => {
-    await run(sandbox.project, "init", "-e", "claude,cursor", "--yes", "--built-in");
+  it("add, list, then install reproduces the same links in a fresh clone", async () => {
+    const registry = "linhvuquach/ai-devkit-buddy-learning";
+    const names = ["gamify-prototype", "goal-review-coach"];
+    await run(sandbox.project, "init", "-e", "claude,cursor", "--yes");
+    await run(sandbox.project, "skill", "add", registry, ...names);
     expect(process.exitCode).toBe(undefined);
 
-    const builtins = (await fs.readdir(path.join(TEMPLATES_ROOT, "skills"))).sort();
-    const cache = path.join(sandbox.home, "skills-cache", "linhvuquach", "ai-devkit-buddy", "skills");
-    const expectedLinks = Object.fromEntries(builtins.map((name) => [name, path.join(cache, name)]));
+    const cache = path.join(sandbox.home, "skills-cache", "linhvuquach", "ai-devkit-buddy-learning", "skills");
+    const expectedLinks = Object.fromEntries(names.map((name) => [name, path.join(cache, name)]));
     expect(await linksUnder(sandbox.project, ".claude/skills")).toEqual(expectedLinks);
     expect(await linksUnder(sandbox.project, ".cursor/skills")).toEqual(expectedLinks);
-    expect(await fs.readFile(path.join(sandbox.project, ".cursor/commands/compact.md"), "utf8")).toBe(
-      await fs.readFile(path.join(COMMAND_TEMPLATES_DIR, "compact.md"), "utf8")
-    );
     const config = await fs.readJson(path.join(sandbox.project, ".ai-devkit-buddy.json"));
-    expect(config).toEqual({
-      environments: ["claude", "cursor"],
-      skills: builtins.map((name) => ({ registry: "linhvuquach/ai-devkit-buddy", name })),
-    });
+    expect(config).toEqual({ environments: ["claude", "cursor"], skills: names.map((name) => ({ registry, name })) });
 
     output = [];
     await run(sandbox.project, "skill", "list");
     const listed = output.map(stripAnsi);
-    expect(listed).toHaveLength(builtins.length + 4);
+    expect(listed).toHaveLength(names.length + 4);
     expect(listed[0]).toBe("\nInstalled Skills:\n");
     expect(listed[3]).toContain("gamify-prototype");
-    expect(listed[3]).toContain("linhvuquach/ai-devkit-buddy");
+    expect(listed[3]).toContain(registry);
     expect(listed[3]).toContain("claude, cursor");
-    expect(listed.at(-1)).toBe(`\nTotal: ${builtins.length} skills\n`);
+    expect(listed.at(-1)).toBe(`\nTotal: ${names.length} skills\n`);
 
     const clone = path.join(sandbox.root, "clone");
     await fs.outputJson(path.join(clone, ".ai-devkit-buddy.json"), config);
@@ -69,20 +65,21 @@ describe("cli end to end", () => {
     expect(await linksUnder(clone, ".cursor/skills")).toEqual(expectedLinks);
   });
 
-  it("a second init reports every skill as skipped", async () => {
-    await run(sandbox.project, "init", "-e", "codex", "--yes", "--built-in");
-    output = [];
+  it("init --built-in installs nothing and points at presets", async () => {
     await run(sandbox.project, "init", "-e", "codex", "--yes", "--built-in");
 
-    const skillLines = output.filter((line) => line.includes("linhvuquach/ai-devkit-buddy/"));
-    expect(skillLines.length).toBe((await fs.readdir(path.join(TEMPLATES_ROOT, "skills"))).length);
-    expect(skillLines.every((line) => line.includes("skipped"))).toBe(true);
+    expect(process.exitCode).toBe(undefined);
+    expect(output.map(stripAnsi).join("\n")).toContain("preset apply lifecycle-core");
+    expect(await fs.readJson(path.join(sandbox.project, ".ai-devkit-buddy.json"))).toEqual({
+      environments: ["codex"],
+      skills: [],
+    });
   });
 
   it("errors with the exact command to re-run instead of prompting", async () => {
     await run(sandbox.project, "init", "--yes");
     expect(process.exitCode).toBe(1);
-    expect(output).toEqual(["--yes needs --environment. Run: ai-devkit-buddy init -e claude,cursor,codex --yes"]);
+    expect(output.map(stripAnsi)).toEqual(["--yes needs --environment. Run: ai-devkit-buddy init -e claude,cursor,codex --yes"]);
     expect(await fs.pathExists(path.join(sandbox.project, ".ai-devkit-buddy.json"))).toBe(false);
   });
 
@@ -154,11 +151,11 @@ describe("cli end to end", () => {
   });
 
   it("lists the skills a registry offers without a project config", async () => {
-    await run(sandbox.project, "skill", "list", "linhvuquach/ai-devkit-buddy");
+    await run(sandbox.project, "skill", "list", "linhvuquach/ai-devkit-buddy-learning");
 
     expect(process.exitCode).toBe(undefined);
-    const builtins = (await fs.readdir(path.join(TEMPLATES_ROOT, "skills"))).sort();
-    expect(output.filter((line) => !line.startsWith(" ")).slice(0, -1)).toEqual(builtins);
+    const skills = (await fs.readdir(path.join(LEARNING_ROOT, "skills"))).sort();
+    expect(output.map(stripAnsi).filter((line) => !line.startsWith(" ")).slice(0, -1)).toEqual(skills);
   });
 
   it("finds third-party skills on a fresh home from the bundled index without cloning", async () => {

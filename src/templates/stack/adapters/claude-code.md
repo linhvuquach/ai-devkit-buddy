@@ -12,6 +12,7 @@ Levels per capability, and what each playbook requires, are in `.ai-devkit-buddy
 
 ## Additions
 
+- `<pstack>` for a plugin install is `~/.claude/plugins/cache/cursor-plugins/pstack/<version>/`. If there are several, use the `installPath` in `~/.claude/plugins/installed_plugins.json`.
 - `skill-invocation`: the `Skill` tool refuses most pstack skills. Read `<pstack>/skills/<name>/SKILL.md` directly and follow it.
 - `todo-list`: playbook todo steps go to `TodoWrite`, or `TaskCreate` and `TaskUpdate` in builds that list those instead. If neither is offered, keep the list in your reply.
 - `subagent`, `worktree-isolation`: dispatch with `Agent` (some builds list it as `Task`). For parallel writers set `isolation: "worktree"`.

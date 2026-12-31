@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Review prompt template that review specific logic of code.
+- Check security-auditor template that check security of code.
+- Check performance prompt template that check performance of code.
+- Add generate `Skills` feature.
+
 ### Refactor
 - Category prompt template, and then start `init` by picking category. (E.g. `-e cursor -t requirements,design` to generate requirements and design commands for cursor environment.)
 
@@ -14,15 +21,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix can't init multiple types. E.g. `-e cursor -t capture-knowledge, onboarding` should generate these types for cursor environment.
 
+## [3.0.0] - 2026-12-31
+
+### Changed
+
+- `gamify-prototype`, `goal-review-coach`, `pattern-match-algorithm`, `tech-interviewer` and `technical-topic-explorer` moved to `linhvuquach/ai-devkit-buddy-learning`; existing references are redirected.
+
+### Removed
+
+- The `pstack-ai-devkit`, `repo-onboarding` and `ts-code-kata` skills and the `compact` command. There are no built-in skills or commands left, so `init --built-in` installs nothing; use `preset apply`. `install` drops the records and links of removed skills.
+
 ### Added
 
+- `preset list` and `preset apply`: install a curated skill set, starting with `lifecycle-core`.
+- `lock` command: opt-in `.ai-devkit-buddy.lock.json` pinning commits and content hashes, honoured by `install`.
+- `gate` command and `stack init --gates`: run project checks and fail on weakened tests or lint rules.
+- Registries may group skills one level deep (`skills/<category>/<name>`); `mattpocock/skills` added to the official list.
+- CI workflow and `eval-skills` checks.
 - `doctor` command: lints installed skills for router, TDD, shadowing and description-size collisions, and with `--harness` reports which pstack playbooks Claude Code or Cursor support.
 - `stack init` command: writes an always-on rule, the `stack-policy` skill, one adapter per environment and the pstack capability map into a project.
 - `skill add --manual-only`: installs a copy with `disable-model-invocation: true`, recorded in the project config and replayed by `install`.
-- Review prompt template that review specific logic of code.
-- Check security-auditor template that check security of code.
-- Check performance prompt template that check performance of code.
-- Add generate `Skills` feature.
 
 ### [2.1.7] - 2026-03-31
 

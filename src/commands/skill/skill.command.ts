@@ -91,7 +91,7 @@ export function registerSkillCommands(program: Command, projectDir: string): voi
               ? nameArgs
               : await pickSkillNames(projectDir, registry);
           if (!names.length) {
-            ui.warn("Nothing selected.");
+            ui.warn(flags.builtIn ? `There are no built-in skills any more. Try: ${CLI_NAME} preset list` : "Nothing selected.");
             return;
           }
           const results = await addSkills(registry, names, {

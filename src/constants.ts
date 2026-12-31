@@ -7,6 +7,17 @@ export const CONFIG_FILE = ".ai-devkit-buddy.json";
 export const HOME_DIR = ".ai-devkit-buddy";
 export const ENV_PREFIX = "AI_DEVKIT_BUDDY";
 export const BUILTIN_SKILL_REGISTRY = "linhvuquach/ai-devkit-buddy";
+export const LEARNING_SKILL_REGISTRY = "linhvuquach/ai-devkit-buddy-learning";
+/** Skills that moved out of the built-in registry; old references are redirected. */
+export const MOVED_TO_LEARNING: readonly string[] = [
+  "gamify-prototype",
+  "pattern-match-algorithm",
+  "tech-interviewer",
+  "technical-topic-explorer",
+  "goal-review-coach",
+];
+/** Skills that no longer ship; old records and links are cleaned up. */
+export const RETIRED_SKILLS: readonly string[] = ["pstack-ai-devkit", "repo-onboarding", "ts-code-kata"];
 
 export const DEFAULT_INDEX_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_SKILL_ENTRIES = 10_000;
@@ -31,7 +42,7 @@ export const PACKAGE_VERSION: string = JSON.parse(
   fs.readFileSync(path.join(PACKAGE_ROOT, "package.json"), "utf8")
 ).version;
 export const TEMPLATES_ROOT = path.join(PACKAGE_ROOT, "src", "templates");
-export const COMMAND_TEMPLATES_DIR = path.join(TEMPLATES_ROOT, "commands");
+export const LEARNING_ROOT = path.join(PACKAGE_ROOT, "registries", "learning");
 export const STACK_TEMPLATES_DIR = path.join(TEMPLATES_ROOT, "stack");
 export const CAPABILITIES_FILE = path.join(STACK_TEMPLATES_DIR, "capabilities.json");
 export const BUNDLED_INDEX_FILE = path.join(PACKAGE_ROOT, "skills", "index.json");
@@ -61,3 +72,6 @@ export function indexTtlMs(): number {
   const ttl = raw ? Number(raw) : NaN;
   return Number.isFinite(ttl) && ttl >= 0 ? ttl : DEFAULT_INDEX_TTL_MS;
 }
+
+export const LOCK_FILE = ".ai-devkit-buddy.lock.json";
+export const PRESETS_DIR = path.join(TEMPLATES_ROOT, "presets");

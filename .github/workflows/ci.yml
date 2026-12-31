@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      # picocolors turns colour on whenever CI is set; the CLI tests compare plain output.
+      - run: npx vitest run
+        env:
+          NO_COLOR: '1'
+      - run: npm run validate-skills
+      - run: npm run validate-skills -- registries/learning
+      - run: npm run eval-skills

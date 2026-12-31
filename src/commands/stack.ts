@@ -10,6 +10,7 @@ import { ui } from "../util/terminal-ui";
 export interface StackInitFlags {
   environment?: string;
   dryRun?: boolean;
+  gates?: boolean;
 }
 
 async function resolveEnvironments(flags: StackInitFlags, projectDir: string): Promise<EnvironmentCode[]> {
@@ -40,5 +41,5 @@ export async function stackInit(flags: StackInitFlags, projectDir: string, templ
   if (!harnesses.length) {
     throw new ValidationError("No supported environment for stack init. Supported: claude, cursor.");
   }
-  renderReport(await stackInitProject({ projectDir, harnesses, dryRun: flags.dryRun, templatesDir }));
+  renderReport(await stackInitProject({ projectDir, harnesses, dryRun: flags.dryRun, gates: flags.gates, templatesDir }));
 }

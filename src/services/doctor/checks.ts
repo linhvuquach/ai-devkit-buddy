@@ -16,6 +16,8 @@ export interface CheckInput {
   /** True when CLAUDE.md carries the stack block or the cursor rule file exists. */
   hasPolicyRule: boolean;
   config: ProjectConfig | null;
+  /** `<registry>/<name>` of skills the bundled presets leave model-invocable on purpose. */
+  presetSkills?: ReadonlySet<string>;
 }
 
 function names(skills: readonly ScannedSkill[]): string[] {
@@ -27,7 +29,7 @@ function installed(skills: readonly ScannedSkill[], wanted: readonly string[]): 
   return wanted.filter((name) => present.has(name));
 }
 
-export function runChecks({ skills, hasPolicyRule, config }: CheckInput): Finding[] {
+export function runChecks({ skills, hasPolicyRule, config, presetSkills }: CheckInput): Finding[] {
   const findings: Finding[] = [];
 
   const routers = installed(skills, ROUTER_SKILLS);
@@ -115,7 +117,8 @@ export function runChecks({ skills, hasPolicyRule, config }: CheckInput): Findin
     const registryOf = new Map((config?.skills ?? []).map((ref) => [ref.name, ref.registry]));
     const exempt = new Set<string>([...ROUTER_SKILLS, LIFECYCLE_SKILL, ...POLICY_SKILLS]);
     const external = names(
-      invocable.filter((skill) => !exempt.has(skill.name) && registryOf.get(skill.name) !== BUILTIN_SKILL_REGISTRY)
+      invocable.filter((skill) => !exempt.has(skill.name) && registryOf.get(skill.name) !== BUILTIN_SKILL_REGISTRY &&
+          !presetSkills?.has(`${registryOf.get(skill.name)}/${skill.name}`))
     );
     if (external.length) {
       findings.push({

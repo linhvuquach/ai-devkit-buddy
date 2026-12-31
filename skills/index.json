@@ -7276,45 +7276,33 @@
       "lastIndexed": "2026-10-11T08:35:17.684Z"
     },
     {
-      "name": "gamify-prototype",
-      "registry": "linhvuquach/ai-devkit-buddy",
-      "description": "Design and build gamified, interactive HTML design-prototype variants for any app topic (fitness, learning, finance, productivity…). Use when the user wants design prototypes/mockups with game mechanics (XP, levels, ranks, quests, streaks, celebration loops, sound), wants to explore multiple visual directions before native implementation, or asks to \"gamify\" an app's UX. Produces self-contained HTML files reviewable in a browser — no build step, no CDN.",
-      "lastIndexed": "2026-10-11T08:35:17.684Z"
-    },
-    {
       "name": "goal-review-coach",
-      "registry": "linhvuquach/ai-devkit-buddy",
+      "registry": "linhvuquach/ai-devkit-buddy-learning",
       "description": "Review, score, and coach improvements to an individual's work goal (quarterly goal, OKR, performance-review goal, career goal). Use when the user pastes a draft goal and asks \"is this a good goal\", \"review my goal\", \"help me write a goal for X\", \"score this OKR\", or wants a goal rewritten/tightened/made SMART. Acts as an executive/performance coach — asks questions, explains reasoning, scores against a 12-dimension rubric, and produces a rewritten goal plus stretch and conservative variants. Not for team/org-level OKR cascades or comp/rating decisions.",
       "lastIndexed": "2026-10-11T08:35:17.684Z"
     },
     {
+      "name": "gamify-prototype",
+      "registry": "linhvuquach/ai-devkit-buddy-learning",
+      "description": "Design and build gamified, interactive HTML design-prototype variants for any app topic (fitness, learning, finance, productivity…). Use when the user wants design prototypes/mockups with game mechanics (XP, levels, ranks, quests, streaks, celebration loops, sound), wants to explore multiple visual directions before native implementation, or asks to \"gamify\" an app's UX. Produces self-contained HTML files reviewable in a browser — no build step, no CDN.",
+      "lastIndexed": "2026-10-11T08:35:17.684Z"
+    },
+    {
       "name": "pattern-match-algorithm",
-      "registry": "linhvuquach/ai-devkit-buddy",
+      "registry": "linhvuquach/ai-devkit-buddy-learning",
       "description": "Map a coding problem → **1–2 likely patterns** in ≤30 seconds using deterministic signals.",
       "lastIndexed": "2026-10-11T08:35:17.684Z"
     },
     {
-      "name": "repo-onboarding",
-      "registry": "linhvuquach/ai-devkit-buddy",
-      "description": "Scan an entire repository and write a complete onboarding document (purpose, structure, domain model, architecture diagram, APIs, infra, workflows, security, gotchas, setup checklist) to knowledge-base/onboarding.md. Use when the user asks to \"onboard me to this repo\", \"document this codebase\", \"generate an onboarding doc\", or wants a new engineer productive in 15–30 minutes.",
-      "lastIndexed": "2026-10-11T08:35:17.684Z"
-    },
-    {
       "name": "tech-interviewer",
-      "registry": "linhvuquach/ai-devkit-buddy",
+      "registry": "linhvuquach/ai-devkit-buddy-learning",
       "description": "Run a realistic senior-level technical interview, or generate an interview plan with questions and a rubric, for a frontend (React/TypeScript), C#/.NET, or backend-database role. Use when the user says \"interview me\", \"mock interview\", \"generate interview questions\", \"evaluate this candidate answer\", or names one of those domains. Asks one question at a time, probes with follow-ups, escalates difficulty, and scores answers.",
       "lastIndexed": "2026-10-11T08:35:17.684Z"
     },
     {
       "name": "technical-topic-explorer",
-      "registry": "linhvuquach/ai-devkit-buddy",
+      "registry": "linhvuquach/ai-devkit-buddy-learning",
       "description": "Explore and learn a technical topic (concept, technology, protocol, pattern, algorithm, system) with a Feynman-technique explainer grounded in real big-tech production case studies and cited engineering sources. Use when the user says \"explain X\", \"help me understand Y\", \"I want to learn Z\", \"deep dive on this topic\", or names an unfamiliar technology and wants to understand it. Also covers misconception checks and self-test questions.",
-      "lastIndexed": "2026-10-11T08:35:17.684Z"
-    },
-    {
-      "name": "ts-code-kata",
-      "registry": "linhvuquach/ai-devkit-buddy",
-      "description": "Practice a TypeScript code kata with strict TDD — tests first, naive solution, meaningful refactors, polished final version, with brief reasoning at each step. Use when the user gives a kata or small coding problem in TypeScript (e.g. \"FizzBuzz\", \"kata\", \"practice TDD\") or asks for \"actual implementation\" of one. The user is practicing, so coach rather than just solve.",
       "lastIndexed": "2026-10-11T08:35:17.684Z"
     },
     {
