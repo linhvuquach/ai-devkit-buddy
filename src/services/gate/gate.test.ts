@@ -66,7 +66,33 @@ describe("matchLine", () => {
   ])("ignores %s", (line) => expect(matchLine(line)).toEqual([]));
 });
 
+describe("matchLine in test files", () => {
+  it.each([
+    'test("x", { skip: true }, fn)',
+    "    todo: true,",
+    'test("x", { skip: "later" }, fn)',
+    "  t.skip();",
+    "  ctx.todo()",
+    'test.todo("x")',
+  ])("flags %s", (line) => expect(matchLine(line, true)).toEqual(["skipped-test"]));
+
+  it.each(['add({ todo: "buy milk" })', "{ skip: false }", "cursor.skip(10)", 'const s = "t.skip()";'])("ignores %s", (line) =>
+    expect(matchLine(line, true)).toEqual([])
+  );
+});
+
 describe("gate", () => {
+  it("finds a changed package.json script that a check runs", async () => {
+    const scripts = (unit: string, other: string) => JSON.stringify({ scripts: { test: "npm run unit", unit, other } });
+    await write("package.json", scripts("exit 0", "a"));
+    await config("npm test");
+    commit();
+    await write("package.json", scripts("exit 0", "b"));
+    expect((await run()).found).toEqual([]);
+    await write("package.json", scripts("true", "a"));
+    expect((await run()).found).toEqual(["gate-changed:package.json"]);
+  });
+
   it("passes a clean tree", async () => {
     const { report, exitCode } = await run();
     expect(report).toMatchObject({ ok: true, findings: [], checks: [{ exitCode: 0, ok: true }] });

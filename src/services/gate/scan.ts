@@ -123,12 +123,44 @@ async function untrackedFindings(projectDir: string): Promise<Finding[]> {
   return findings;
 }
 
+const RUN_SCRIPT = /(?<![\w-])(?:npm|pnpm|yarn|bun)\s+(?:run(?:-script)?\s+)?([\w:.-]+)/g;
+
+async function scriptsAt(read: () => Promise<string>): Promise<Record<string, string>> {
+  try {
+    return JSON.parse(await read())?.scripts ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** package.json scripts that the checks run (directly or through each other) and that no longer read as in `sha`. */
+async function scriptFindings(projectDir: string, sha: string, commands: string[]): Promise<Finding[]> {
+  const before = await scriptsAt(() => git(projectDir, "show", `${sha}:./package.json`));
+  const now = await scriptsAt(() => fs.readFile(path.join(projectDir, "package.json"), "utf8"));
+  const staged = await scriptsAt(() => git(projectDir, "show", ":./package.json"));
+
+  const used = new Set<string>();
+  const follow = (command: string) => {
+    for (const [, name] of command.matchAll(RUN_SCRIPT)) {
+      if (used.has(name) || !Object.prototype.hasOwnProperty.call(before, name)) continue;
+      used.add(name);
+      follow(before[name]);
+    }
+  };
+  commands.forEach(follow);
+
+  return [...used]
+    .filter((name) => before[name] !== now[name] || before[name] !== staged[name])
+    .map((name) => ({ rule: "gate-changed", file: "package.json", text: `script "${name}" changed` }));
+}
+
 /** Weakening between `sha` and the current staged, unstaged and untracked state, limited to projectDir. */
-export async function scanDiff(projectDir: string, sha: string): Promise<Finding[]> {
+export async function scanDiff(projectDir: string, sha: string, commands: string[] = []): Promise<Finding[]> {
   const all = [
     ...(await diffFindings(projectDir, sha, false)),
     ...(await diffFindings(projectDir, sha, true)),
     ...(await untrackedFindings(projectDir)),
+    ...(await scriptFindings(projectDir, sha, commands)),
   ];
   const unique = new Map(all.map((f) => [[f.rule, f.file, f.text].join("\0"), f]));
   return [...unique.values()];

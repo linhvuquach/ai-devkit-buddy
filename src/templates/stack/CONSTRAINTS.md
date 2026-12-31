@@ -8,7 +8,8 @@ It runs the checks in `.ai-devkit-buddy/gate.json` and scans your diff. If it fa
 
 Never do these to make it pass:
 
-- Skip or focus tests (`.skip`, `.only`, `xit`).
+- Skip, postpone or focus tests (`.skip`, `.todo`, `.only`, `xit`, `t.skip()`, `{ skip: true }`).
+- Change a `package.json` script that the gate runs.
 - Delete test files.
 - Add `eslint-disable`, `@ts-ignore` or `@ts-nocheck`.
 - Edit this file or `.ai-devkit-buddy/gate.json`.

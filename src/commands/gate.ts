@@ -29,7 +29,11 @@ export async function gate(flags: GateFlags, projectDir: string): Promise<void> 
     checks.push(await runCheck(check, projectDir, json));
   }
   // Scanned after the checks, so edits made by a command (lint --fix) are seen too.
-  const findings = await scanDiff(projectDir, sha);
+  const findings = await scanDiff(
+    projectDir,
+    sha,
+    config.checks.map((c) => c.command)
+  );
 
   const failed = checks.filter((c) => !c.ok);
   const ok = !failed.length && !findings.length;

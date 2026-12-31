@@ -129,7 +129,7 @@ npx ai-devkit-buddy gate                 # run the checks and scan the diff
 npx ai-devkit-buddy gate --base origin/main
 ```
 
-`gate` runs the commands in `.ai-devkit-buddy/gate.json`, then fails if the diff adds skipped or focused tests, adds lint or type suppressions, deletes test files, or edits the gate's own files. It executes whatever that file lists, so review it like any script. It catches casual weakening, not a determined workaround: in CI, pass `--base` with the target branch so committed changes are scanned too.
+`gate` runs the commands in `.ai-devkit-buddy/gate.json`, then fails if the diff adds skipped or focused tests, adds lint or type suppressions, deletes test files, edits the gate's own files, or changes a `package.json` script that the checks run. It executes whatever that file lists, so review it like any script. It catches casual weakening, not a determined workaround: in CI, pass `--base` with the target branch so committed changes are scanned too.
 
 ### Authoring skills
 
