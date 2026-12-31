@@ -68,19 +68,31 @@ async function forwardMovedSkills(builtinDir: string): Promise<void> {
   }
 }
 
+// Preparing the built-in registry also writes into the learning cache, so bundled copies take turns.
+let bundledQueue: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  const result = bundledQueue.then(task);
+  bundledQueue = result.catch(() => {});
+  return result;
+}
+
+async function copyBundled(registryId: string, sourceRoot: string): Promise<string> {
+  // Installed symlinks must not point into an npx temp dir or a reinstallable node_modules.
+  const dir = registryCacheDir(registryId);
+  await fs.remove(path.join(dir, "skills"));
+  await fs.copy(path.join(sourceRoot, "skills"), path.join(dir, "skills"));
+  if (registryId === BUILTIN_SKILL_REGISTRY) await forwardMovedSkills(dir);
+  return dir;
+}
+
 /** Makes the registry available on disk and returns its root (the dir containing `skills/`). */
 export async function prepareRegistry(registryId: string, source: RegistrySource): Promise<string> {
   switch (source.kind) {
     case "local":
       return source.path;
-    case "bundled": {
-      // Installed symlinks must not point into an npx temp dir or a reinstallable node_modules.
-      const dir = registryCacheDir(registryId);
-      await fs.remove(path.join(dir, "skills"));
-      await fs.copy(path.join(source.path, "skills"), path.join(dir, "skills"));
-      if (registryId === BUILTIN_SKILL_REGISTRY) await forwardMovedSkills(dir);
-      return dir;
-    }
+    case "bundled":
+      return inTurn(() => copyBundled(registryId, source.path));
     case "git": {
       const dir = registryCacheDir(registryId);
       if (hasCachedClone(registryId)) {

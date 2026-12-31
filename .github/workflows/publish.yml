@@ -25,7 +25,7 @@ jobs:
       - name: Extract release notes
         run: |
           VERSION=${GITHUB_REF#refs/tags/v}
-          awk "/^## \[$VERSION\]/{flag=1; next} /^## \[/{flag=0} flag" CHANGELOG.md > RELEASE_NOTES.md
+          awk "/^## \[$VERSION\]/{flag=1; next} /^###? \[/{flag=0} flag" CHANGELOG.md > RELEASE_NOTES.md
           cat RELEASE_NOTES.md
 
       - name: Create Release
