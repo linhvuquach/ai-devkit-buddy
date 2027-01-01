@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix can't init multiple types. E.g. `-e cursor -t capture-knowledge, onboarding` should generate these types for cursor environment.
 
+## [3.0.2] - 2027-01-01
+
+### Fixed
+
+- `preset apply` adds the environments to `.ai-devkit.json`, so `ai-devkit` sees the installed skills and lifecycle skills do not offer to install everything.
+- The stack rule tells the agent to say when pstack is not active, and `doctor` warns (`DR008`) when pstack is not enabled for a Claude Code project.
+
 ## [3.0.1] - 2027-01-01
 
 ### Fixed

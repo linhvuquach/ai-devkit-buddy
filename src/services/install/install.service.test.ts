@@ -1,11 +1,13 @@
 import fs from "fs-extra";
 import path from "path";
 import { pathToFileURL } from "url";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createGitRegistry, createSandbox, writeSkill, type Sandbox } from "../../test-helpers";
 import { runDoctor } from "../doctor/doctor.service";
 import { lockProject } from "../lock/lock.service";
 import { removeSkill } from "../skill/installer/installer.service";
+import { ensureAiDevkitEnvironments } from "../preset/ai-devkit-config";
+import { STACK_BLOCK_START } from "../stack/types";
 import { installFromConfig } from "./install.service";
 
 let sandbox: Sandbox;
@@ -91,5 +93,42 @@ describe("installFromConfig", () => {
     await commitForeignLink();
     const { findings } = await runDoctor(sandbox.project);
     expect(findings.find((finding) => finding.code === "DR007")).toMatchObject({ level: "error", skills: ["beta"] });
+  });
+});
+
+describe("ai-devkit and pstack visibility", () => {
+  const configFile = () => path.join(sandbox.project, ".ai-devkit.json");
+
+  it("creates .ai-devkit.json, then only adds missing environments", async () => {
+    expect(await ensureAiDevkitEnvironments(sandbox.project, ["claude"])).toBe("created");
+    await fs.writeJson(configFile(), { environments: ["claude"], phases: ["testing"] });
+    expect(await ensureAiDevkitEnvironments(sandbox.project, ["claude", "cursor"])).toBe("updated");
+    expect(await fs.readJson(configFile())).toEqual({ environments: ["claude", "cursor"], phases: ["testing"] });
+    expect(await ensureAiDevkitEnvironments(sandbox.project, ["claude"])).toBe("unchanged");
+    await fs.writeFile(configFile(), "{ not json");
+    expect(await ensureAiDevkitEnvironments(sandbox.project, ["claude"])).toBe("unreadable");
+    expect(await fs.readFile(configFile(), "utf8")).toBe("{ not json");
+  });
+
+  it("warns until pstack is both installed and enabled for the project", async () => {
+    vi.stubEnv("CLAUDE_CONFIG_DIR", path.join(sandbox.userHome, ".claude"));
+    await installFromConfig({ projectDir: sandbox.project });
+    await fs.writeFile(path.join(sandbox.project, "CLAUDE.md"), `${STACK_BLOCK_START}\n`);
+    const warned = async () => (await runDoctor(sandbox.project)).findings.some((finding) => finding.code === "DR008");
+
+    await fs.outputJson(path.join(sandbox.userHome, ".claude/plugins/installed_plugins.json"), {
+      plugins: { "pstack@cursor-plugins": [{ scope: "project", projectPath: "/elsewhere" }] },
+    });
+    expect(await warned()).toBe(true);
+    await fs.outputJson(path.join(sandbox.project, ".claude/settings.json"), {
+      enabledPlugins: { "pstack@cursor-plugins": true },
+    });
+    // Enabled by committed settings, but the only install belongs to another project.
+    expect(await warned()).toBe(true);
+    await fs.outputJson(path.join(sandbox.userHome, ".claude/plugins/installed_plugins.json"), {
+      plugins: { "pstack@cursor-plugins": [{ scope: "project", projectPath: sandbox.project }] },
+    });
+    expect(await warned()).toBe(false);
+    vi.unstubAllEnvs();
   });
 });

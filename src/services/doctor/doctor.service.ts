@@ -12,6 +12,7 @@ import {
   type HarnessId,
 } from "../stack/types";
 import { listPresets } from "../preset/preset.service";
+import { isPstackEnabledForClaude } from "../stack/pstack";
 import { runChecks } from "./checks";
 import type { DoctorReport, Finding } from "./doctor.types";
 import { scanBrokenLinks, scanInstalledSkills } from "./scan";
@@ -53,6 +54,19 @@ export async function runDoctor(projectDir: string, options: DoctorOptions = {})
       )
     );
     findings = runChecks({ skills, hasPolicyRule: await hasPolicyRule(projectDir), config, presetSkills });
+    if (
+      config.environments.includes("claude") &&
+      (await hasPolicyRule(projectDir)) &&
+      !(await isPstackEnabledForClaude(projectDir))
+    ) {
+      findings.push({
+        level: "warn",
+        code: "DR008",
+        message:
+          "pstack is not enabled for this project in Claude Code, so the Quick lane has no playbooks. In Claude Code: /plugin install pstack@cursor-plugins",
+        skills: [],
+      });
+    }
     const broken = await scanBrokenLinks(config, projectDir, Boolean(options.global));
     if (broken.length) {
       findings.push({
