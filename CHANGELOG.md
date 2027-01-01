@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix can't init multiple types. E.g. `-e cursor -t capture-knowledge, onboarding` should generate these types for cursor environment.
 
+## [3.0.1] - 2027-01-01
+
+### Fixed
+
+- `install` now replaces broken skill links that point into another user's or machine's cache, as happens when a project committed them. Before, it reported success and left them broken, or stopped with conflicts when a lockfile existed.
+- `doctor` reports broken skill links (`DR007`) instead of passing.
+- Skill links are listed in a managed block of `.gitignore` inside each skills folder, so they are not committed. Links already in git stay tracked: remove them with `git rm --cached <path>`.
+
 ## [3.0.0] - 2026-12-31
 
 ### Changed

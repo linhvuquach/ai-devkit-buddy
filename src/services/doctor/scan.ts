@@ -35,6 +35,22 @@ async function scanDir(dir: string, scope: ScannedSkill["scope"], environment: s
   return out;
 }
 
+/** Skill folders that are symlinks leading nowhere, so the agent cannot see the skill. */
+export async function scanBrokenLinks(config: ProjectConfig, projectDir: string, global: boolean): Promise<string[]> {
+  const dirs = config.environments.flatMap((code) => [
+    getSkillPath(code, projectDir),
+    ...(global ? [getGlobalSkillPath(code)] : []),
+  ]);
+  const broken: string[] = [];
+  for (const dir of new Set(dirs)) {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink() && !(await fs.pathExists(full))) broken.push(full);
+    }
+  }
+  return broken.sort();
+}
+
 /** Installed skills across the config's environments; one entry per name per scope. */
 export async function scanInstalledSkills(
   config: ProjectConfig | null,
