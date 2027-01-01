@@ -1,6 +1,11 @@
 import path from "path";
 import { CLI_NAME } from "../constants";
 import {
+  AI_DEVKIT_CONFIG_FILE,
+  AI_DEVKIT_REGISTRY,
+  ensureAiDevkitEnvironments,
+} from "../services/preset/ai-devkit-config";
+import {
   applyPreset,
   listPresets,
   loadPreset,
@@ -54,6 +59,14 @@ export async function presetApply(name: string, flags: PresetApplyFlags, project
   } else {
     const report = await applyPreset(preset, projectDir, environments);
     renderInstallReport(report);
+    if (report.results.some((result) => result.registry === AI_DEVKIT_REGISTRY)) {
+      const action = await ensureAiDevkitEnvironments(projectDir, environments);
+      if (action === "unreadable") {
+        ui.warn(`${AI_DEVKIT_CONFIG_FILE} could not be read and was left alone; ai-devkit may not see these skills.`);
+      } else if (action !== "unchanged") {
+        ui.info(`${action === "created" ? "Created" : "Updated"} ${AI_DEVKIT_CONFIG_FILE} so ai-devkit can see the skills.`);
+      }
+    }
     if (report.results.some((result) => result.action === "skipped")) {
       ui.warn(
         "Skipped skills were already there and were left unchanged, including their source and whether they can run on their own. To replace one: skill remove <name>, then apply again."

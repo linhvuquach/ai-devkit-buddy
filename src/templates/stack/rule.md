@@ -1,7 +1,8 @@
 # Stack rule: AI DevKit, pstack, mattpocock/skills, addyosmani/agent-skills
 
 1. Pick a lane and say which one before other work.
-   - Quick lane (default, for an ad-hoc change or fix): the matching pstack playbook owns it. Before your first edit, read `<pstack>/skills/poteto-mode/playbooks/<name>.md` (`bug-fix`, `feature`, `refactoring`, `perf-issue`, `investigation`) and follow it. Name the playbook with the lane. Do not wait for `poteto-mode` to be started. `<pstack>` is where the pstack plugin is installed; if it is not installed, say so.
+   - Quick lane (default, for an ad-hoc change or fix): the matching pstack playbook owns it. First check that pstack is active: your available skills or agent types include names starting with `pstack` (or, without plugin prefixes, `poteto`). If none do, pstack is not active here, even if a copy exists on this machine: say "pstack is not active here", do not search for its files, and continue with a failing test first, then the smallest change.
+   - If it is active, before your first edit read `<pstack>/skills/poteto-mode/playbooks/<name>.md` (`bug-fix`, `feature`, `refactoring`, `perf-issue`, `investigation`) and follow it. Name the playbook with the lane. Do not wait for `poteto-mode` to be started. `<pstack>` is where the pstack plugin is installed. If you cannot read the playbook, say so.
    - Tracked lane: `dev-lifecycle` owns it. Use it only when the user names `dev-lifecycle`, asks for the next phase, or continues a feature that already has docs.
    - If the user names one skill, that skill wins. If they name two, the later one wins.
 2. One owner at a time. Never run two skills that do the same job.

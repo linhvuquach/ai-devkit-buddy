@@ -180,14 +180,15 @@ describe("cli end to end", () => {
     delete process.env.AI_DEVKIT_BUDDY_OFFICIAL_REGISTRIES;
     await run(sandbox.project, "skill", "find", "pdf", "--limit", "1");
 
+    // Counts and descriptions come from the bundled index, which is rebuilt nightly.
     expect(output.map(stripAnsi)).toEqual([
-      '\nFound 34 skills matching "pdf" (showing top 1):\n',
+      expect.stringMatching(/^\nFound \d+ skills matching "pdf" \(showing top 1\):\n$/),
       "  Skill Name  Registry           Description                                                   ",
       "  ─────────────────────────────────────────────────────────────────────────────────────────────",
-      "  pdf         anthropics/skills  Use this skill whenever the user wants to do anything wit...  ",
+      expect.stringMatching(/^  pdf         anthropics\/skills  .+\.\.\.  $/),
       "\nInstall with:",
       "  ai-devkit-buddy skill add anthropics/skills pdf",
-      "\n33 more. Narrow the keyword, or use --limit <n> or --all to see them.",
+      expect.stringMatching(/^\n\d+ more\. Narrow the keyword, or use --limit <n> or --all to see them\.$/),
     ]);
   });
 
