@@ -22,9 +22,10 @@ concurrency:
 jobs:
   rebuild:
     runs-on: ubuntu-latest
-    env:
-      AI_DEVKIT_BUDDY_HOME: ${{ runner.temp }}/ai-devkit-buddy-home
     steps:
+      # The runner context is not available in job-level env, so set this from a step.
+      - run: echo "AI_DEVKIT_BUDDY_HOME=$RUNNER_TEMP/ai-devkit-buddy-home" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
