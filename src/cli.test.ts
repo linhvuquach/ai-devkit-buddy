@@ -28,7 +28,7 @@ const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
 async function linksUnder(projectDir: string, skillDir: string): Promise<Record<string, string>> {
   const dir = path.join(projectDir, skillDir);
-  const names = (await fs.readdir(dir)).sort();
+  const names = (await fs.readdir(dir)).filter((name) => name !== ".gitignore").sort();
   return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await fs.readlink(path.join(dir, name))])));
 }
 

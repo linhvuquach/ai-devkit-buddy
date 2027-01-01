@@ -1,6 +1,6 @@
 import fs from "fs-extra";
 import path from "path";
-import { CAPABILITIES_FILE } from "../../constants";
+import { CAPABILITIES_FILE, CLI_NAME } from "../../constants";
 import { readProjectConfig } from "../../lib/config";
 import { ValidationError } from "../../util/errors";
 import { evaluateSupport, loadCapabilityMap } from "../stack/capabilities";
@@ -14,7 +14,7 @@ import {
 import { listPresets } from "../preset/preset.service";
 import { runChecks } from "./checks";
 import type { DoctorReport, Finding } from "./doctor.types";
-import { scanInstalledSkills } from "./scan";
+import { scanBrokenLinks, scanInstalledSkills } from "./scan";
 
 export interface DoctorOptions {
   harness?: string;
@@ -53,6 +53,15 @@ export async function runDoctor(projectDir: string, options: DoctorOptions = {})
       )
     );
     findings = runChecks({ skills, hasPolicyRule: await hasPolicyRule(projectDir), config, presetSkills });
+    const broken = await scanBrokenLinks(config, projectDir, Boolean(options.global));
+    if (broken.length) {
+      findings.push({
+        level: "error",
+        code: "DR007",
+        message: `Broken skill link(s): ${broken.map((link) => path.relative(projectDir, link)).join(", ")}. Run: ${CLI_NAME} install`,
+        skills: [...new Set(broken.map((link) => path.basename(link)))].sort(),
+      });
+    }
   }
 
   const report: DoctorReport = { findings };

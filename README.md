@@ -119,6 +119,8 @@ A preset is a curated list of skills. Applying it records ordinary skill entries
 
 `lock` writes `.ai-devkit-buddy.lock.json` with the commit and content hash of each skill; commit it. `install` then reproduces exactly that, and fails a skill whose content differs. Locking is opt-in: without the file, `install` behaves as before. Two limits: `install` leaves a copied or manual-only skill as it is, so after `lock --update` run `install --overwrite` to replace the ones that differ; and after upgrading this package, run `lock --update` if a bundled skill changed. `lock` also repoints this tool's links to the pinned copies.
 
+**Sharing through git.** Linked skills point into this machine's cache, so they are listed in a managed block of `.gitignore` in each skills folder. Commit `.ai-devkit-buddy.json` (and the lockfile), and teammates run `install`. If links were committed earlier, untrack them with `git rm --cached <path>`.
+
 ### Quality gate
 
 ```bash

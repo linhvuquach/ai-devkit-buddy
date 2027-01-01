@@ -36,6 +36,7 @@ import { discoverRegistrySkills, resolveContainedSkill } from "../registry/regis
 import { pinnedCacheDir, preparePinnedRegistry, prepareRegistry, registryCacheDir } from "../registry/registry-source";
 import { fetchMergedRegistry } from "../registry/registry.service";
 import { isValidSkillName, validateRegistryId, validateSkillName } from "../skill-validation";
+import { isCacheLink, isDeadForeignLink, syncLinkIgnores } from "./links";
 import { patchManualOnly } from "./manual-only";
 
 export interface InstallScope {
@@ -89,13 +90,6 @@ function skillRoots(codes: readonly EnvironmentCode[], { projectDir, global }: I
   return [...new Set(codes.map((code) => (global ? getGlobalSkillPath(code) : getSkillPath(code, projectDir))))];
 }
 
-/** True for a symlink target inside the skill cache, i.e. a link this tool made. */
-async function isCacheLink(linkTarget: string): Promise<boolean> {
-  const cache = path.resolve(skillCacheDir());
-  const real = await fs.realpath(cache).catch(() => cache);
-  return isInside(cache, linkTarget) || isInside(real, linkTarget);
-}
-
 async function pointsAt(linkTarget: string, source: string): Promise<boolean> {
   if (linkTarget === path.resolve(source)) return true;
   const [a, b] = await Promise.all([linkTarget, source].map((p) => fs.realpath(p).catch(() => null)));
@@ -146,7 +140,11 @@ async function installOne(
   manualOnly = false,
   pin?: LockEntry
 ): Promise<SkillInstallAction> {
-  const existing = await lstatOrNull(target);
+  let existing = await lstatOrNull(target);
+  if (existing && (await isDeadForeignLink(target))) {
+    await fs.unlink(target);
+    existing = null;
+  }
   if (existing && pin) {
     const decision = await reconcileLocked(source, target, mode, manualOnly, pin.integrity, overwrite);
     if (decision !== "replace") return decision;
@@ -198,9 +196,11 @@ async function retireSkills(names: readonly string[], options: AddSkillsOptions)
       const stat = await lstatOrNull(target);
       if (!stat) continue;
       const linkTarget = stat.isSymbolicLink() ? path.resolve(root, await fs.readlink(target)) : null;
-      if (linkTarget && ours.some((dir) => isInside(dir, linkTarget))) await fs.unlink(target);
+      if ((linkTarget && ours.some((dir) => isInside(dir, linkTarget))) || (await isDeadForeignLink(target)))
+        await fs.unlink(target);
       else ui.warn(`${target} was left in place; delete it if you no longer want it.`);
     }
+    if (!options.global) await syncLinkIgnores(root, names);
   }
   const config = options.global ? null : await readProjectConfig(options.projectDir);
   if (!config) return;
@@ -326,6 +326,7 @@ async function addFromRegistry(
       const action = await installOne(source, target, mode, options.overwrite ?? false, manualOnly, pin);
       results.push({ registry: registryId, name, target, action });
     }
+    if (!options.global) await syncLinkIgnores(dir, [...sources.keys()]);
   }
 
   if (!options.global) {
@@ -481,6 +482,7 @@ export async function removeSkill(name: string, scope: InstallScope): Promise<st
       await fs.remove(target);
       removed.push(target);
     }
+    if (!scope.global) await syncLinkIgnores(root, [name]);
   }
   if (!scope.global) {
     const config = await readProjectConfig(scope.projectDir);

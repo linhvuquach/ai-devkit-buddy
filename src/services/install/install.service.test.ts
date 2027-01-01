@@ -1,7 +1,11 @@
 import fs from "fs-extra";
 import path from "path";
+import { pathToFileURL } from "url";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createSandbox, writeSkill, type Sandbox } from "../../test-helpers";
+import { createGitRegistry, createSandbox, writeSkill, type Sandbox } from "../../test-helpers";
+import { runDoctor } from "../doctor/doctor.service";
+import { lockProject } from "../lock/lock.service";
+import { removeSkill } from "../skill/installer/installer.service";
 import { installFromConfig } from "./install.service";
 
 let sandbox: Sandbox;
@@ -31,5 +35,61 @@ describe("installFromConfig", () => {
     expect((await fs.lstat(alpha)).isSymbolicLink()).toBe(false);
     expect(await fs.readFile(path.join(alpha, "SKILL.md"), "utf8")).toContain("disable-model-invocation: true");
     expect((await fs.lstat(beta)).isSymbolicLink()).toBe(true);
+  });
+
+  const beta = () => path.join(sandbox.project, ".claude/skills/beta");
+  const ignoreFile = () => path.join(sandbox.project, ".claude/skills/.gitignore");
+
+  /** What a clone holds when a teammate committed their links. */
+  async function commitForeignLink() {
+    await fs.remove(beta());
+    await fs.ensureDir(path.dirname(beta()));
+    await fs.symlink("/nonexistent/teammate/.ai-devkit-buddy/skills-cache/me/reg/skills/beta", beta());
+  }
+
+  it("repairs a broken link into someone else's cache, with or without a lockfile", async () => {
+    await commitForeignLink();
+    expect((await installFromConfig({ projectDir: sandbox.project })).failures).toEqual([]);
+    expect(await fs.pathExists(path.join(beta(), "SKILL.md"))).toBe(true);
+
+    await lockProject(sandbox.project);
+    await commitForeignLink();
+    const report = await installFromConfig({ projectDir: sandbox.project });
+    expect(report.failures).toEqual([]);
+    expect(report.results.filter((result) => result.action === "conflict")).toEqual([]);
+    expect(await fs.pathExists(path.join(beta(), "SKILL.md"))).toBe(true);
+  });
+
+  it("leaves other broken links alone", async () => {
+    await fs.ensureDir(path.dirname(beta()));
+    await fs.symlink("/nonexistent/my-own-skills/beta", beta());
+    await installFromConfig({ projectDir: sandbox.project });
+    expect(await fs.readlink(beta())).toBe("/nonexistent/my-own-skills/beta");
+  });
+
+  it("gitignores cache links only, keeping the user's lines", async () => {
+    const source = path.join(sandbox.root, "bundled-like");
+    await fs.outputFile(ignoreFile(), "mine\n");
+    await fs.writeJson(path.join(sandbox.project, ".ai-devkit-buddy.json"), {
+      environments: ["claude"],
+      skills: [{ registry: "me/git", name: "gamma" }],
+      registries: { "me/git": "git+" + pathToFileURL(await createGitRegistry(source, ["gamma"])).href },
+    });
+
+    await installFromConfig({ projectDir: sandbox.project });
+    await installFromConfig({ projectDir: sandbox.project });
+    const ignored = await fs.readFile(ignoreFile(), "utf8");
+    expect(ignored.startsWith("mine\n# ai-devkit-buddy")).toBe(true);
+    expect(ignored.match(/^\/gamma$/gm)).toHaveLength(1);
+
+    await removeSkill("gamma", { projectDir: sandbox.project });
+    expect(await fs.readFile(ignoreFile(), "utf8")).toBe("mine\n");
+  });
+
+  it("is flagged by doctor while a link is broken", async () => {
+    await installFromConfig({ projectDir: sandbox.project });
+    await commitForeignLink();
+    const { findings } = await runDoctor(sandbox.project);
+    expect(findings.find((finding) => finding.code === "DR007")).toMatchObject({ level: "error", skills: ["beta"] });
   });
 });
