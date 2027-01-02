@@ -4,10 +4,11 @@ import path from "path";
 import { promisify } from "util";
 import { ValidationError } from "../../util/errors";
 import { lstatOrNull } from "../../util/fs";
+import type { GateCheck } from "./config";
 import { CONSTRAINTS_FILE, GATE_FILE } from "./paths";
 import { isCodeFile, isTestFile, matchLine, type LineRule } from "./rules";
 
-export type FindingRule = LineRule | "deleted-test" | "gate-changed";
+export type FindingRule = LineRule | "deleted-test" | "gate-changed" | "no-checks";
 
 export interface Finding {
   rule: FindingRule;
@@ -16,7 +17,6 @@ export interface Finding {
   text?: string;
 }
 
-const PROTECTED = [GATE_FILE, CONSTRAINTS_FILE];
 const DIFF_FLAGS = ["--relative", "--find-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--text"];
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
@@ -53,6 +53,41 @@ export async function resolveBase(projectDir: string, base: string): Promise<str
 
 export const existsInBase = (projectDir: string, sha: string, file: string) =>
   succeeds(projectDir, "cat-file", "-e", `${sha}:./${file}`);
+
+async function checksAt(read: () => Promise<string>): Promise<GateCheck[] | null> {
+  try {
+    const checks = JSON.parse(await read())?.checks;
+    return Array.isArray(checks) ? checks : null;
+  } catch {
+    return null;
+  }
+}
+
+const baseChecks = (projectDir: string, sha: string) =>
+  checksAt(() => git(projectDir, "show", `${sha}:./${GATE_FILE}`));
+
+/** Adding a check is fine; removing or rewriting one that `sha` has is not. */
+async function dropsCheck(projectDir: string, sha: string, cached: boolean): Promise<boolean> {
+  const before = await baseChecks(projectDir, sha);
+  const now = await checksAt(() =>
+    cached ? git(projectDir, "show", `:./${GATE_FILE}`) : fs.readFile(path.join(projectDir, GATE_FILE), "utf8")
+  );
+  if (!before || !now) return true;
+  return before.some((old) => !now.some((c) => c?.name === old?.name && c?.command === old?.command));
+}
+
+/** Installed skills and dependencies can carry test files that are not the project's. */
+const isProjectFile = (file: string) => !file.split("/").some((part) => part === "node_modules" || /^\.(cursor|claude|codex|agents|ai-devkit-buddy)$/.test(part));
+
+/** With no checks, a project that has tests would pass without running any of them. */
+async function noCheckFindings(projectDir: string): Promise<Finding[]> {
+  const files = (await git(projectDir, "ls-files", "--cached", "--others", "--exclude-standard", "-z")).split("\0");
+  for (const file of files.filter((f) => isProjectFile(f) && isCodeFile(f) && isTestFile(f))) {
+    if (!(await lstatOrNull(path.join(projectDir, file)))) continue;
+    return [{ rule: "no-checks", file: GATE_FILE, text: `${file} exists but no check runs it; add one to "checks"` }];
+  }
+  return [];
+}
 
 interface AddedLine {
   line: number;
@@ -98,7 +133,10 @@ async function diffFindings(projectDir: string, sha: string, cached: boolean): P
     const from = fields[i++];
     const to = status === "R" || status === "C" ? fields[i++] : from;
 
-    if (status !== "A" && status !== "C" && PROTECTED.includes(from)) findings.push({ rule: "gate-changed", file: from });
+    if (status !== "A" && status !== "C" && from === CONSTRAINTS_FILE) findings.push({ rule: "gate-changed", file: from });
+    if (status !== "A" && status !== "C" && from === GATE_FILE && (await dropsCheck(projectDir, sha, cached))) {
+      findings.push({ rule: "gate-changed", file: from });
+    }
     if (isTestFile(from) && (status === "D" || (status === "R" && !isTestFile(to)))) {
       findings.push({ rule: "deleted-test", file: from });
     }
@@ -156,11 +194,14 @@ async function scriptFindings(projectDir: string, sha: string, commands: string[
 
 /** Weakening between `sha` and the current staged, unstaged and untracked state, limited to projectDir. */
 export async function scanDiff(projectDir: string, sha: string, commands: string[] = []): Promise<Finding[]> {
+  // Only what already ran at `sha` is protected: a new check may replace npm's placeholder script.
+  const protectedCommands = (await baseChecks(projectDir, sha))?.map((c) => String(c?.command)) ?? commands;
   const all = [
     ...(await diffFindings(projectDir, sha, false)),
     ...(await diffFindings(projectDir, sha, true)),
     ...(await untrackedFindings(projectDir)),
-    ...(await scriptFindings(projectDir, sha, commands)),
+    ...(await scriptFindings(projectDir, sha, protectedCommands)),
+    ...(commands.length ? [] : await noCheckFindings(projectDir)),
   ];
   const unique = new Map(all.map((f) => [[f.rule, f.file, f.text].join("\0"), f]));
   return [...unique.values()];

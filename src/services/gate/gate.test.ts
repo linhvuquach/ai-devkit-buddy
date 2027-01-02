@@ -144,8 +144,29 @@ describe("gate", () => {
     expect((await run()).found).toEqual(["deleted-test:src/a.test.ts", "deleted-test:src/d.spec.ts"]);
   });
 
+  it("allows an added check, also one that replaces npm's placeholder script", async () => {
+    const pkg = (test: string) => JSON.stringify({ scripts: { test } });
+    await write("package.json", pkg("exit 1"));
+    commit();
+    await write("package.json", pkg("exit 0"));
+    await config("exit 0", "npm test");
+    git(sb.project, "add", "-A");
+    expect((await run()).found).toEqual([]);
+  });
+
+  it("fails with no checks once the project has a test file", async () => {
+    await config();
+    commit();
+    expect((await run()).found).toEqual(["no-checks:.ai-devkit-buddy/gate.json"]);
+    await fs.remove(path.join(sb.project, "src/a.test.ts"));
+    await write(".cursor/skills/x/x.test.ts", "export {};\n");
+    await write("node_modules/dep/dep.test.js", "\n");
+    commit();
+    expect((await run()).found).toEqual([]);
+  });
+
   it("flags changes to gate.json and CONSTRAINTS.md", async () => {
-    await config("exit 0", "exit 0");
+    await config("exit 1");
     await fs.remove(path.join(sb.project, "CONSTRAINTS.md"));
     expect((await run()).found).toEqual(["gate-changed:.ai-devkit-buddy/gate.json", "gate-changed:CONSTRAINTS.md"]);
   });

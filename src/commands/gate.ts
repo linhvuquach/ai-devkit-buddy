@@ -47,6 +47,7 @@ export async function gate(flags: GateFlags, projectDir: string): Promise<void> 
   for (const f of findings) {
     ui.error(`${f.rule}: ${f.file}${f.line ? `:${f.line}` : ""}${f.text ? `  ${f.text}` : ""}`);
   }
-  if (ok) ui.success(`Gate passed: ${checks.length} check(s), no weakening against ${base}.`);
+  if (ok && !checks.length) ui.warn(`Gate passed with no checks: nothing was built or tested.`);
+  else if (ok) ui.success(`Gate passed: ${checks.length} check(s), no weakening against ${base}.`);
   else ui.error(`Gate failed: ${failed.length} check(s), ${findings.length} finding(s).`);
 }

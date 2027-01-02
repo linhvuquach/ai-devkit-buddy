@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix can't init multiple types. E.g. `-e cursor -t capture-knowledge, onboarding` should generate these types for cursor environment.
 
+## [3.0.3] - 2027-01-02
+
+### Fixed
+
+- `gate` no longer passes a project that has test files but no checks.
+- Adding a check to `gate.json` is allowed; removing or changing an existing one still fails. Before, a project that started with no checks could never gain one without failing the gate.
+- `CONSTRAINTS.md` tells agents to add their commands as checks. Existing copies are not rewritten: delete the file and run `stack init --gates` again.
+
 ## [3.0.2] - 2027-01-01
 
 ### Fixed
